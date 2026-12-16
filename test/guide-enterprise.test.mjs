@@ -249,14 +249,24 @@ test("enterprise guide: every link into the source names a real line of the pinn
   }
 });
 
-test("enterprise guide: the reference patch applies to the pinned commit and does what the guide says", { skip: skipPinned }, async () => {
+test("enterprise guide: the reference patch applies to the pinned commit, passes its own tests and does what the guide says", { skip: skipPinned }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "enterprise-patch-"));
-  fs.mkdirSync(path.join(dir, "src"));
-  fs.writeFileSync(path.join(dir, "src/model-map.mjs"), pinnedSource("src/model-map.mjs"));
-  const patch = path.join(ROOT, "examples/enterprise/claude-model-ids.patch");
+  for (const file of ["src/model-map.mjs", "test/model-map.test.mjs"]) {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), pinnedSource(file));
+  }
+  const patch = path.join(ROOT, "examples/enterprise/model-ids.patch");
   const check = spawnSync("git", ["apply", "--check", patch], { cwd: dir, encoding: "utf8" });
   assert.equal(check.status, 0, check.stderr);
   assert.equal(spawnSync("git", ["apply", patch], { cwd: dir, encoding: "utf8" }).status, 0);
+
+  // The patch changes the bridge's own tests; they have to pass on the patched copy, and the guide quotes how many there are.
+  const nested = { ...process.env };
+  delete nested.NODE_TEST_CONTEXT;
+  const unit = spawnSync(process.execPath, ["--test", "--test-reporter=tap", "test/model-map.test.mjs"], { cwd: dir, encoding: "utf8", env: nested });
+  assert.equal(unit.status, 0, unit.stdout + unit.stderr);
+  const count = Number(/# tests (\d+)/.exec(unit.stdout)[1]);
+  assert.ok(template.includes(`model-map 단위 테스트 ${count}개`), `the guide must say the patched copy passes ${count} model-map unit tests`);
 
   const patched = await import(`${pathToFileURL(path.join(dir, "src/model-map.mjs")).href}?patched`);
   const available = ["auto", "claude-sonnet-5.5", "gemini-4-hydrogen", "gemini-4-neon"];
@@ -271,20 +281,91 @@ test("enterprise guide: the reference patch applies to the pinned commit and doe
   } finally {
     if (before === undefined) delete process.env.GHCP_FAMILY_FALLBACK; else process.env.GHCP_FAMILY_FALLBACK = before;
   }
-  const claude = { id: "claude-sonnet-5.5", capabilities: { limits: { max_context_window_tokens: 1_000_000, max_prompt_tokens: 936_000, max_output_tokens: 128_000 } } };
-  assert.equal(patched.sdkContextOptionsFor(claude).contextTier, "long_context");
+  // Every Claude and GPT model of the guide asks for the long-context tier, as the Gemini models already do.
+  const catalogLimits = (model) => ({ id: model.id, capabilities: { limits: { max_context_window_tokens: model.contextWindow, max_prompt_tokens: model.maxPrompt, max_output_tokens: model.maxOutput } } });
+  for (const model of evidence.catalog) {
+    assert.equal(patched.sdkContextOptionsFor(catalogLimits(model)).contextTier, "long_context", `${model.id} asks for the long-context tier`);
+  }
   assert.deepEqual(patched.sdkContextOptionsFor({ id: "claude-haiku-4.5", capabilities: { limits: { max_context_window_tokens: 200_000 } } }), {}, "a 200k model stays on the default tier");
   fs.rmSync(dir, { recursive: true });
 });
 
+test("enterprise guide: the compaction windows it recommends sit below the limits it measured", { skip }, () => {
+  // Claude Code compacts about 33,000 tokens below the window; a conversation the bridge keeps is refused at 80% of its limit.
+  const COMPACTS_BELOW = 33_000;
+  const REFUSED_AT = 0.8;
+  const windowIn = (block) => Number(JSON.parse(block).env.CLAUDE_CODE_AUTO_COMPACT_WINDOW);
+  const original = windowIn(codeBlocks().find((block) => block.includes('"availableModels"')));
+  assert.ok(original - COMPACTS_BELOW < REFUSED_AT * Math.min(...evidence.catalog.map((model) => model.budgetDefault)), "the original bridge's window leaves room below its lowest limit");
+  assert.ok(template.includes("<code>400000</code>") && template.includes("<code>300000</code>"), "the guide names both windows for the patched bridge");
+  const patchedLimits = evidence.catalog.map((model) => model.budgetLongContext ?? model.budgetDefault);
+  assert.ok(400_000 - COMPACTS_BELOW < REFUSED_AT * Math.min(...patchedLimits), "the patched bridge's window leaves room below its lowest limit");
+  assert.ok(300_000 - COMPACTS_BELOW < 272_000, "the 300000 window keeps GPT requests under the 272K price tier");
+  assert.ok(400_000 - COMPACTS_BELOW > 272_000, "the 400000 window lets GPT requests cross the 272K price tier, which the guide says");
+  assert.equal(original, 180_000);
+  for (const model of evidence.catalog.filter((entry) => entry.id.startsWith("gpt-") || entry.id.startsWith("claude-"))) {
+    assert.ok(model.budgetLongContext >= 872_000, `${model.id}: the patch raises the limit to at least 872,000`);
+  }
+});
+
+test("enterprise guide: the limit check reads the limit from the refusal and never prints the key", async () => {
+  const requests = [];
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    req.on("data", (chunk) => chunks.push(chunk));
+    req.on("end", () => {
+      const body = Buffer.concat(chunks);
+      const { model } = JSON.parse(body);
+      requests.push({ model, bytes: body.length, key: req.headers["x-api-key"] });
+      if (model === "accepts-everything") {
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        res.write('event: message_start\ndata: {"type":"message_start"}\n\n');
+        return;
+      }
+      const limit = model === "small" ? 200000 : 872000;
+      res.writeHead(500, { "content-type": "application/json" });
+      res.end(JSON.stringify({ type: "error", error: { type: "api_error", message: `Execution failed: Request exceeds the model's prompt budget after reserving output (2406107 tokens; limit ${limit}). Reduce context or compact before continuing.` } }));
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  const secret = "limit-check-secret-value-123456";
+  try {
+    // The fake bridge lives in this process, so the script has to run beside it (spawnSync would block the server).
+    const run = await new Promise((resolve) => {
+      const child = spawn(process.execPath, [path.join(ROOT, "examples/enterprise/limit-check.mjs"), "small", "large", "accepts-everything", "limit-less"], {
+        env: { ...process.env, BRIDGE_URL: `http://127.0.0.1:${port}`, BRIDGE_API_KEY: secret }, stdio: ["ignore", "pipe", "pipe"],
+      });
+      let stdout = "";
+      let stderr = "";
+      child.stdout.on("data", (chunk) => { stdout += chunk; });
+      child.stderr.on("data", (chunk) => { stderr += chunk; });
+      child.on("close", (status) => resolve({ status, stdout, stderr }));
+    });
+    assert.equal(run.status, 0, run.stderr);
+    const lines = run.stdout.trim().split("\n");
+    assert.match(lines[0], /^small: HTTP 500 - input limit 200,000 tokens$/);
+    assert.match(lines[1], /^large: HTTP 500 - input limit 872,000 tokens$/);
+    assert.match(lines[2], /^accepts-everything: HTTP 200 - the request was accepted/);
+    assert.ok(!run.stdout.includes(secret) && !run.stderr.includes(secret), "the key was printed");
+    assert.ok(requests.every((entry) => entry.key === secret && entry.bytes > 7_000_000), "every request carries the key and is far bigger than any limit");
+
+    const usage = spawnSync(process.execPath, [path.join(ROOT, "examples/enterprise/limit-check.mjs")], { env: { ...process.env, BRIDGE_API_KEY: "" }, encoding: "utf8" });
+    assert.equal(usage.status, 2);
+    assert.match(usage.stderr, /Usage/);
+  } finally {
+    server.close();
+  }
+});
+
 test("enterprise guide: the appendix prints the files that were run, and nothing else is in them", { skip }, () => {
   const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  for (const file of ["auth-check.mjs", "header-echo.mjs", "load-test.mjs", "claude-model-ids.patch"]) {
+  for (const file of ["auth-check.mjs", "header-echo.mjs", "limit-check.mjs", "load-test.mjs", "model-ids.patch"]) {
     const text = read("examples/enterprise", file).replace(/\n$/, "");
     assert.ok(html.includes(`<pre><code>${escape(text)}</code></pre>`), `the appendix does not print examples/enterprise/${file}`);
     assert.ok(!/\bsk-[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{16,}|github_pat_/.test(text), `${file} holds something that looks like a secret`);
   }
-  for (const file of ["auth-check.mjs", "header-echo.mjs", "load-test.mjs"]) {
+  for (const file of ["auth-check.mjs", "header-echo.mjs", "limit-check.mjs", "load-test.mjs"]) {
     assert.equal(spawnSync(process.execPath, ["--check", path.join(ROOT, "examples/enterprise", file)], { encoding: "utf8" }).status, 0, `${file} does not parse`);
   }
 });

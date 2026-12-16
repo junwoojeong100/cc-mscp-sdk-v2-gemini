@@ -73,6 +73,16 @@ function validateEvidence() {
   for (const row of evidence.effortLatency) {
     if (!aliases.has(row.alias)) throw new Error(`${EVIDENCE}: effort latency row ${row.alias} is not a catalog alias`);
   }
+  // One measured session per model, in the order of the catalog, so the cost table cannot drop a model.
+  if (evidence.sessionCost.map((row) => row.id).join() !== evidence.catalog.map((model) => model.id).join()) {
+    throw new Error(`${EVIDENCE}: sessionCost needs one row per catalog model, in the catalog's order`);
+  }
+  for (const row of evidence.sessionCost) {
+    for (const field of ["inputTokens", "cacheReadTokens", "compactions", "credits"]) {
+      if (!Number.isFinite(row[field]) || row[field] < 0) throw new Error(`${EVIDENCE}: sessionCost ${row.id} has no number for ${field}`);
+    }
+    if (row.cacheReadTokens > row.inputTokens) throw new Error(`${EVIDENCE}: sessionCost ${row.id} reads more cache than it sent`);
+  }
 }
 
 function dataUri(file) {
@@ -122,6 +132,15 @@ function effortLatencyRows() {
     + `<td class="num">${list(row.high)}</td><td class="num">${list(row.medium)}</td><td class="num">${list(row.low)}</td></tr>`).join("");
 }
 
+function sessionCostRows() {
+  return evidence.sessionCost.map((row) => `<tr><th scope="row"><code>${esc(row.id)}</code></th>`
+    + `<td class="num">${number(row.inputTokens)}</td>`
+    + `<td class="num">${Math.round((row.cacheReadTokens / row.inputTokens) * 100)}%</td>`
+    + `<td class="num">${row.compactions}</td>`
+    + `<td class="num">${row.credits.toFixed(2)}</td>`
+    + `<td class="num"><b>$${(row.credits / 100).toFixed(2)}</b></td></tr>`).join("");
+}
+
 function loadRows() {
   return evidence.load.map((row) => `<tr><th scope="row">${row.sessions}</th>`
     + `<td class="num">${row.requests}</td>`
@@ -156,8 +175,9 @@ const environment = evidence.environment;
 const CODE_FILES = Object.freeze({
   "auth-check": "examples/enterprise/auth-check.mjs",
   "header-echo": "examples/enterprise/header-echo.mjs",
+  "limit-check": "examples/enterprise/limit-check.mjs",
   "load-test": "examples/enterprise/load-test.mjs",
-  "model-ids-patch": "examples/enterprise/claude-model-ids.patch",
+  "model-ids-patch": "examples/enterprise/model-ids.patch",
 });
 
 const replacements = {
@@ -180,6 +200,7 @@ const replacements = {
   "repo-name": () => packageJson.name,
   "catalog:rows": catalogRows,
   "load:rows": loadRows,
+  "session-cost:rows": sessionCostRows,
   "latency:rows": latencyRows,
   "effort-latency:rows": effortLatencyRows,
   "checks:summary": checksSummary,
