@@ -115,8 +115,43 @@ test("enterprise guide: the model table matches the catalog the guide measured",
   for (const [index, row] of rows.entries()) {
     assert.equal(columns(row), columns(header), `row ${index + 1} has a different number of columns than the header`);
     const model = evidence.catalog[index];
-    assert.ok(row.includes(`<b>${model.runtimeMaxOutput.toLocaleString("en-US")}</b>`), `${model.id}: the output limit the runtime applied is missing`);
+    if (model.runtimeMaxOutput === null) assert.ok(row.includes("미보고"), `${model.id}: the runtime reported no output limit, and the row must say so`);
+    else assert.ok(row.includes(`<b>${model.runtimeMaxOutput.toLocaleString("en-US")}</b>`), `${model.id}: the output limit the runtime applied is missing`);
   }
+});
+
+const COVERED = Object.freeze({
+  "gemini-4-carbon": "ghcp-gemini-4-carbon",
+  "gemini-4-hydrogen": "ghcp-gemini-4-hydrogen",
+  "gemini-4-neon": "ghcp-gemini-4-neon",
+  "claude-sonnet-5.5": "ghcp-claude-sonnet-5.5",
+  "claude-haiku-5.5": "ghcp-claude-haiku-5.5",
+  "gpt-6.2-sol": "ghcp-gpt-6.2-sol",
+  "gpt-6.1-terra": "ghcp-gpt-6.1-terra",
+  "gpt-6-luna": "ghcp-gpt-6-luna",
+});
+
+test("enterprise guide: it covers exactly the eight models it tested, in every list the customer copies", { skip }, () => {
+  assert.deepEqual(Object.fromEntries(evidence.catalog.map((model) => [model.id, model.alias])), COVERED);
+  assert.deepEqual(evidence.latency.map((row) => row.alias), Object.values(COVERED), "a latency row for every alias");
+  const aliases = Object.values(COVERED);
+  const listed = (text) => aliases.every((alias) => text.includes(alias));
+  const blocks = codeBlocks();
+  for (const [what, marker] of [["the managed settings", '"availableModels"'], ["the header-forwarding list", "forward_client_headers_to_llm_api"], ["the key-generation request", "/key/generate"], ["the end-to-end loop", "x-claude-code-session-id: e2e-"], ["the Claude Code loop", "--output-format json 2>/dev/null"]]) {
+    const block = blocks.find((candidate) => candidate.includes(marker));
+    assert.ok(block, `no code block for ${what}`);
+    assert.ok(listed(block), `${what} does not list all eight aliases`);
+  }
+  const settings = JSON.parse(blocks.find((block) => block.includes('"availableModels"')));
+  assert.deepEqual([...settings.availableModels].sort(), [...aliases].sort());
+  assert.deepEqual(settings.modelPicker.options.map((option) => option.model).sort(), [...aliases].sort());
+  assert.deepEqual(Object.keys(settings.modelSettings).sort(), aliases.filter((alias) => alias.includes("gemini")).sort(), "only the Gemini aliases get a default effort");
+  for (const entry of Object.values(settings.modelSettings)) assert.equal(entry.effortLevel, "low");
+  assert.ok(Object.values(settings.env).every((value) => typeof value === "string"), "Claude Code env values are strings");
+  for (const family of ["Gemini", "Claude", "GPT"]) {
+    assert.ok(evidence.checks.some((check) => check.status === "tested" && check.text.includes(family)), `no tested check names ${family}`);
+  }
+  assert.ok(evidence.checks.some((check) => check.status === "untested" && /이 8개 외의 모델/.test(check.text)), "the other Copilot models must be listed as untested");
 });
 
 test("enterprise guide: the Model Info example uses the limits the bridge applies, not the catalog's", { skip }, () => {
@@ -127,11 +162,14 @@ test("enterprise guide: the Model Info example uses the limits the bridge applie
   assert.equal(info.max_input_tokens, model.budgetDefault);
   assert.equal(info.max_output_tokens, model.runtimeMaxOutput);
   assert.notEqual(info.max_output_tokens, model.maxOutput, "the catalog value is not what the runtime applies");
-  const small = html.match(/<th><code>max_input_tokens<\/code><\/th>[\s\S]*?<\/table>/)[0];
-  for (const entry of evidence.catalog.filter((candidate) => candidate.alias)) {
-    const row = small.match(new RegExp(`<code>${entry.id.replace(".", "\\.")}</code></th>([\\s\\S]*?)</tr>`))[1];
-    assert.ok(row.includes(`>${entry.budgetDefault} `) || row.includes(`>${entry.budgetDefault}<`), `${entry.id}: max_input_tokens`);
-    assert.ok(row.includes(`>${entry.runtimeMaxOutput}<`), `${entry.id}: max_output_tokens`);
+  const gemini = codeBlocks().find((block) => block.includes('"supports_adaptive_thinking"') && !block.includes('"max_output_tokens"'));
+  assert.ok(gemini, "no Model Info block for Gemini");
+  assert.deepEqual(JSON.parse(gemini), { mode: "chat", supports_reasoning: true, supports_adaptive_thinking: true }, "what LiteLLM needs to pass effort on to the bridge for Gemini");
+  const registration = html.match(/<thead><tr><th>Public Model Name \(별칭\)<\/th>[\s\S]*?<\/table>/)[0];
+  for (const [id, alias] of Object.entries(COVERED)) {
+    const row = registration.match(new RegExp(`<code>${alias.replace(".", "\\.")}</code></th><td><code>${id.replace(".", "\\.")}</code></td><td>([\\s\\S]*?)</td>`));
+    assert.ok(row, `${alias} is not registered with ${id}`);
+    assert.equal(row[1].includes("Gemini JSON"), id.startsWith("gemini-"), `${id}: only Gemini carries the Model Info`);
   }
 });
 
@@ -143,9 +181,12 @@ test("enterprise guide: the Gemini fallback, the 200k context and the dash form 
   assert.match(resolve("claude-opus-4-5"), /^gemini-4-/, "an unknown Claude name falls back to Gemini 4, silently");
   assert.match(resolve("claude-haiku-5-5-20260101"), /^gemini-4-/, "a dated Claude name falls back to Gemini 4, silently");
   assert.throws(() => resolve("foo-bar"), /unavailable/);
+  assert.throws(() => resolve("gpt-9-nonexistent"), /unavailable/, "an unknown GPT name is refused, not replaced");
+  assert.throws(() => resolve("gemini-9-nonexistent"), /unavailable/, "an unknown Gemini name is refused, not replaced");
 
   const claude = { id: "claude-sonnet-5.5", capabilities: { limits: { max_context_window_tokens: 1_000_000, max_prompt_tokens: 936_000, max_output_tokens: 128_000 } } };
   assert.deepEqual(sdkContextOptionsFor(claude), {}, "Claude gets no long-context tier");
+  assert.deepEqual(sdkContextOptionsFor({ ...claude, id: "gpt-6.2-sol" }), {}, "GPT gets none either");
   assert.equal(sdkContextOptionsFor({ ...claude, id: "gemini-4-neon" }).contextTier, "long_context", "Gemini does");
 });
 
@@ -171,6 +212,7 @@ test("enterprise guide: every link into the source names a real line of the pinn
     "src/model-map.mjs#L131": "FAMILY_MODELS[family]",
     "src/model-map.mjs#L222": "sdkContextOptionsFor",
     "src/server.mjs#L55": "BRIDGE_API_KEY",
+    "src/server.mjs#L57": "BRIDGE_VERIFY_OBSERVE",
     "src/server.mjs#L59": "GHCP_MODEL",
     "src/server.mjs#L96": "ALLOW_NON_LOOPBACK",
     "src/server.mjs#L105": "BRIDGE_API_KEY is required",
@@ -185,6 +227,8 @@ test("enterprise guide: every link into the source names a real line of the pinn
     "src/session-manager.mjs#L322": "function historiesDiverged",
     "src/session-manager.mjs#L742": "availableTools",
     "src/session-manager.mjs#L765": "Only a session this process evicted",
+    "src/session-manager.mjs#L884": "bridge.verify_model_state",
+    "src/session-manager.mjs#L1304": "bridge.upstream_empty_response",
     "src/session-manager.mjs#L1659": "Normal eviction keeps",
     "src/upstream-errors.mjs#L19": "RATE_LIMIT_ERROR_TYPES",
     "src/request-policy.mjs#L77": "IGNORED_FIELDS",

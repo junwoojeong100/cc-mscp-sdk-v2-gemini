@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Builds guide-enterprise.html: the customer installation and operations guide for running Claude
-// Code against Claude models that GitHub Copilot serves, through a LiteLLM gateway the customer
-// already operates.
+// Code against the Gemini 4, Claude and GPT models that GitHub Copilot serves, through a LiteLLM
+// gateway the customer already operates.
 //
 // The page's text is written by hand in guide/enterprise.template.html. This script fills in what
 // must not be typed by hand twice: the screen captures (embedded), the versions and the date it
-// was verified on, the model table, the load sample and the table of what was and was not tested
-// (all from verification/enterprise-guide.json), and the addresses taken from package.json.
+// was verified on, the model table, the latency tables, the load sample and the table of what was
+// and was not tested (all from verification/enterprise-guide.json), and the addresses taken from
+// package.json.
 //
 //   node scripts/build-enterprise-guide.mjs              writes guide-enterprise.html
 //   node scripts/build-enterprise-guide.mjs --out <file>
@@ -52,9 +53,25 @@ function validateEvidence() {
     if (!evidence.checks.some((check) => check.status === status)) throw new Error(`${EVIDENCE}: no check is ${status}`);
   }
   for (const model of evidence.catalog) {
-    for (const field of ["contextWindow", "maxPrompt", "maxOutput", "budgetDefault", "runtimeMaxOutput"]) {
+    for (const field of ["contextWindow", "maxPrompt", "maxOutput", "budgetDefault"]) {
       if (!Number.isFinite(model[field])) throw new Error(`${EVIDENCE}: catalog entry ${model.id} has no number for ${field}`);
     }
+    // The runtime reports no output limit for some models and the patch does not reach every model: null says so.
+    for (const field of ["runtimeMaxOutput", "budgetLongContext"]) {
+      if (model[field] !== null && !Number.isFinite(model[field])) throw new Error(`${EVIDENCE}: catalog entry ${model.id} needs a number or null for ${field}`);
+    }
+  }
+  const aliases = new Set(evidence.catalog.map((model) => model.alias));
+  for (const row of evidence.latency) {
+    if (!aliases.has(row.alias)) throw new Error(`${EVIDENCE}: latency row ${row.alias} is not a catalog alias`);
+    for (const mode of ["none", "low", "high"]) {
+      const sample = row[mode];
+      if (sample === null) continue;
+      if (!Array.isArray(sample?.first) || sample.first.length !== 2 || !Number.isFinite(sample.total)) throw new Error(`${EVIDENCE}: latency row ${row.alias} has a malformed ${mode} sample`);
+    }
+  }
+  for (const row of evidence.effortLatency) {
+    if (!aliases.has(row.alias)) throw new Error(`${EVIDENCE}: effort latency row ${row.alias} is not a catalog alias`);
   }
 }
 
@@ -75,16 +92,34 @@ function catalogRows() {
     const note = model.note ? `<span class="tag warn">${esc(model.note)}</span>` : "";
     const efforts = model.efforts.length ? model.efforts.map((effort) => `<span class="chip${effort === "xhigh" || effort === "max" ? " hot" : ""}">${effort}</span>`).join("") : "-";
     const patched = model.budgetLongContext == null ? "-" : number(model.budgetLongContext);
+    const tier = model.budgetTier ? `<br><small>${esc(model.budgetTier)}</small>` : "";
+    const runtimeOutput = model.runtimeMaxOutput == null ? "<small>미보고</small>" : `<b>${number(model.runtimeMaxOutput)}</b>`;
     return `<tr><th scope="row"><code>${esc(model.id)}</code>${note}</th>`
       + `<td class="num">${number(model.contextWindow)}</td>`
       + `<td class="num">${number(model.maxPrompt)}</td>`
       + `<td class="num">${number(model.maxOutput)}</td>`
-      + `<td>${efforts}</td>`
-      + `<td class="num"><b>${number(model.budgetDefault)}</b></td>`
-      + `<td class="num"><b>${number(model.runtimeMaxOutput)}</b></td>`
+      + `<td style="min-width:9.5em">${efforts}</td>`
+      + `<td class="num"><b>${number(model.budgetDefault)}</b>${tier}</td>`
+      + `<td class="num">${runtimeOutput}</td>`
       + `<td class="num">${patched}</td>`
       + `<td>${model.alias ? `<code>${esc(model.alias)}</code>` : "-"}</td></tr>`;
   }).join("");
+}
+
+const range = ([low, high]) => (low === high ? `${low}` : `${low}–${high}`);
+
+function latencyRows() {
+  return evidence.latency.map((row) => {
+    const cells = (sample) => (sample ? `<td class="num">${range(sample.first)}</td><td class="num">${sample.total}</td>` : '<td class="num">-</td><td class="num">-</td>');
+    return `<tr><th scope="row"><code>${esc(row.alias)}</code></th>`
+      + `${cells(row.none)}<td class="num">${row.none.deltas}</td>${cells(row.low)}${cells(row.high)}</tr>`;
+  }).join("");
+}
+
+function effortLatencyRows() {
+  const list = (values) => (values.length ? values.map((value) => value.toFixed(1)).join(" · ") : "-");
+  return evidence.effortLatency.map((row) => `<tr><th scope="row"><code>${esc(row.alias)}</code></th>`
+    + `<td class="num">${list(row.high)}</td><td class="num">${list(row.medium)}</td><td class="num">${list(row.low)}</td></tr>`).join("");
 }
 
 function loadRows() {
@@ -145,6 +180,8 @@ const replacements = {
   "repo-name": () => packageJson.name,
   "catalog:rows": catalogRows,
   "load:rows": loadRows,
+  "latency:rows": latencyRows,
+  "effort-latency:rows": effortLatencyRows,
   "checks:summary": checksSummary,
   "checks:tested": () => checkTable("tested"),
   "checks:doc": () => checkTable("doc"),

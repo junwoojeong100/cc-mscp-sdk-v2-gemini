@@ -1,5 +1,5 @@
 // Shows how the Copilot runtime authenticates in the environment this command runs in, and which
-// Claude models that account can use. Run it as the bridge's service user with the bridge's
+// Claude, GPT and Gemini models that account can use. Run it as the bridge's service user with the bridge's
 // environment (COPILOT_HOME and the token variable), from the bridge directory:
 //
 //   cd /opt/copilot-bridge/app && node /path/to/auth-check.mjs
@@ -22,7 +22,9 @@ try {
   else {
     const models = await client.listModels();
     console.log(`models: ${models.length}`);
-    console.log(`claude: ${models.filter((model) => model.id.startsWith("claude-")).map((model) => model.id).join(", ") || "(none)"}`);
+    for (const family of ["claude", "gpt", "gemini"]) {
+      console.log(`${family}: ${models.filter((model) => model.id.startsWith(`${family}-`)).map((model) => model.id).join(", ") || "(none)"}`);
+    }
   }
 } catch (error) {
   console.error(`${error?.name ?? "Error"}: ${String(error?.message ?? error).slice(0, 300)}`);

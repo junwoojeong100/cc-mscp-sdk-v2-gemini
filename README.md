@@ -6,13 +6,13 @@ GitHub Copilot의 **Gemini 4 모델 4종**(Argon · Carbon · Hydrogen · Neon)�
 |---|---|---|
 | 노트북 → 브리지 → Copilot SDK → Gemini 4 (직접) | **[직접 연결 가이드](https://junwoojeong100.github.io/cc-mscp-sdk-v2-gemini/guide.html)** · [▶ 영상 바로 재생](https://junwoojeong100.github.io/cc-mscp-sdk-v2-gemini/guide.html#video) | `claude-gemini` |
 | 노트북 → **LiteLLM** → 브리지 → Copilot SDK → Gemini 4 | **[LiteLLM 경유 가이드](https://junwoojeong100.github.io/cc-mscp-sdk-v2-gemini/guide-litellm.html)** · [▶ 영상 바로 재생](https://junwoojeong100.github.io/cc-mscp-sdk-v2-gemini/guide-litellm.html#video) | `gemini-litellm up` 후 `claude-gemini-litellm` |
-| 개발자 PC 여러 대 → **기존 LiteLLM**(관리 UI) → 브리지 → Copilot SDK → **Claude** | **[고객용 설치·운영 가이드](https://junwoojeong100.github.io/cc-mscp-sdk-v2-gemini/guide-enterprise.html)** · [검증한 것 · 못한 것](https://junwoojeong100.github.io/cc-mscp-sdk-v2-gemini/guide-enterprise.html#verified) | 서버의 브리지 `node src/server.mjs` + LiteLLM 관리 UI |
+| 개발자 PC 여러 대 → **기존 LiteLLM**(관리 UI) → 브리지 → Copilot SDK → **Claude · GPT · Gemini 4** | **[고객용 설치·운영 가이드](https://junwoojeong100.github.io/cc-mscp-sdk-v2-gemini/guide-enterprise.html)** · [검증한 것 · 못한 것](https://junwoojeong100.github.io/cc-mscp-sdk-v2-gemini/guide-enterprise.html#verified) | 서버의 브리지 `node src/server.mjs` + LiteLLM 관리 UI |
 
 **👉 위 링크를 누르면 GitHub Pages에서 바로 열립니다.** 두 가이드를 한곳에서 고르려면 [랜딩 페이지](https://junwoojeong100.github.io/cc-mscp-sdk-v2-gemini/)로 가세요. 화면 캡처와 영상으로 된 1페이지 실습 가이드이고, `main` 에 푸시하면 두 가이드를 다시 만들어 자동으로 배포합니다. 내려받아 로컬에서 볼 때는 `guide.html` · `guide-litellm.html` 을 직접 여세요. 영상은 `assets/` 를 같은 위치에 두면 그 파일을, 없으면 위 주소의 영상을 재생합니다.
 
 **이미 쓰는 LiteLLM이 있다면** 새로 설치하지 않고 [그 LiteLLM에 연결](https://junwoojeong100.github.io/cc-mscp-sdk-v2-gemini/guide-litellm.html#existing)할 수 있습니다. 브리지를 `npm run bridge` 로 따로 켜고, 내 LiteLLM 설정에 Gemini 4 별칭 4개를 더한 뒤 `claude-gemini-litellm` 에 `LITELLM_BASE_URL` · `LITELLM_API_KEY` 를 알려 주면 됩니다.
 
-**회사 환경(개발자 약 500명, 기존 LiteLLM, Claude 모델)** 은 [고객용 설치·운영 가이드](https://junwoojeong100.github.io/cc-mscp-sdk-v2-gemini/guide-enterprise.html)를 보세요. 브리지를 VM 의 서비스로 설치하고 LiteLLM 관리 UI 에서 Claude 모델을 등록하는 순서, 키 · 헤더 · 보안 · 부하 시험 · 운영을 다룹니다. **브리지 소스는 수정하지 않았고**, 현재 코드로 되는 것과 추가 구현이 필요한 것, 직접 실행해 확인한 것과 하지 못한 것을 가이드 안의 표로 나눴습니다. 계정 1개로 여러 사람의 요청을 처리하는 구성이 GitHub · Anthropic 약관에 맞는지는 판단하지 않고 확인 항목으로만 적었습니다.
+**회사 환경(개발자 약 500명, 기존 LiteLLM, Gemini 4 · Claude · GPT 8개 모델)** 은 [고객용 설치·운영 가이드](https://junwoojeong100.github.io/cc-mscp-sdk-v2-gemini/guide-enterprise.html)를 보세요. 브리지를 VM 의 서비스로 설치하고 LiteLLM 관리 UI 에서 8개 모델(Gemini 4 carbon · hydrogen · neon, Claude Sonnet 5.5 · Haiku 5.5, GPT 6.2 sol · 6.1 terra · 6 luna)을 등록하는 순서, 모델별 차이(추론 강도 · 컨텍스트 · 지연), 키 · 헤더 · 보안 · 부하 시험 · 운영을 다룹니다. **브리지 소스는 수정하지 않았고**, 현재 코드로 되는 것과 추가 구현이 필요한 것, 직접 실행해 확인한 것과 하지 못한 것을 가이드 안의 표로 나눴습니다. 계정 1개로 여러 사람의 요청을 처리하는 구성이 GitHub · Anthropic 등의 약관에 맞는지는 판단하지 않고 확인 항목으로만 적었습니다.
 
 ```bash
 npm ci
