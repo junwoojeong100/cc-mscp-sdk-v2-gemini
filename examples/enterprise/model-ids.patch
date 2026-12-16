@@ -1,0 +1,65 @@
+diff --git a/src/model-map.mjs b/src/model-map.mjs
+index f2fce39..8c2832e 100644
+--- a/src/model-map.mjs
++++ b/src/model-map.mjs
+@@ -126,9 +126,9 @@ export function resolveCopilotModel({
+   if (available.has(converted)) return converted;
+ 
+   // A Claude model or alias name (opus, sonnet, haiku, claude-haiku-4-5-...)
+-  // goes to the Gemini 4 model pinned to that family.
++  // goes to the Gemini 4 model pinned to that family, unless GHCP_FAMILY_FALLBACK=off.
+   const family = raw.toLowerCase().match(/(?:^|[^a-z])(opus|sonnet|haiku)(?:[^a-z]|$)/)?.[1];
+-  if (family && available.has(FAMILY_MODELS[family])) return FAMILY_MODELS[family];
++  if (process.env.GHCP_FAMILY_FALLBACK !== "off" && family && available.has(FAMILY_MODELS[family])) return FAMILY_MODELS[family];
+ 
+   throw new ModelUnavailableError(requested, availableIds);
+ }
+@@ -221,7 +221,7 @@ export function contextWindowTokensFor(model) {
+ 
+ export function sdkContextOptionsFor(model) {
+   const advertised = model?.capabilities?.limits;
+-  if (!MODEL_CONTEXT_WINDOW_TOKENS.has(model?.id) ||
++  if (!(MODEL_CONTEXT_WINDOW_TOKENS.has(model?.id) || /^(claude|gpt)-/.test(model?.id ?? "")) ||
+       !Number.isSafeInteger(advertised?.max_context_window_tokens) ||
+       advertised.max_context_window_tokens < ONE_MILLION_CONTEXT_TOKENS) return {};
+   const limits = Object.fromEntries(
+diff --git a/test/model-map.test.mjs b/test/model-map.test.mjs
+index 0b01b7a..de3ab21 100644
+--- a/test/model-map.test.mjs
++++ b/test/model-map.test.mjs
+@@ -128,10 +128,34 @@ test("the SDK is asked for the long-context tier with the catalog's own limits",
+     contextTier: "long_context",
+     modelCapabilities: { limits: { max_context_window_tokens: 1_000_000, max_prompt_tokens: 936_000, max_output_tokens: 64_000 } },
+   });
+-  assert.deepEqual(sdkContextOptionsFor({ id: "gpt-6-sol", capabilities: { limits: limits(1_000_000, 900_000, 32_000) } }), {});
++  // Claude and GPT models with a 1M-class catalog window get the same tier as Gemini 4.
++  for (const id of ["claude-sonnet-5.5", "claude-haiku-5.5", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"]) {
++    assert.deepEqual(sdkContextOptionsFor({ id, capabilities: { limits: limits(1_000_000, 900_000, 32_000) } }), {
++      contextTier: "long_context",
++      modelCapabilities: { limits: { max_context_window_tokens: 1_000_000, max_prompt_tokens: 900_000, max_output_tokens: 32_000 } },
++    }, id);
++  }
++  // A smaller catalog window, or a model from another family, keeps the default tier.
++  assert.deepEqual(sdkContextOptionsFor({ id: "claude-haiku-4.5", capabilities: { limits: limits(200_000, 136_000, 64_000) } }), {});
++  assert.deepEqual(sdkContextOptionsFor({ id: "kimi-k3", capabilities: { limits: limits(1_000_000, 900_000, 32_000) } }), {});
+   assert.deepEqual(sdkContextOptionsFor({ ...catalog["gemini-4-neon"], capabilities: { limits: limits(200_000, 190_000, 8_000) } }), {});
+ });
+ 
++test("GHCP_FAMILY_FALLBACK=off refuses a Claude name the account does not have instead of answering with Gemini 4", () => {
++  const availableIds = ["claude-sonnet-5.5", ...PRIMARY_MODELS];
++  const resolve = (requested) => resolveCopilotModel({ requested, availableIds, preferredModel: "claude-sonnet-5.5" });
++  const before = process.env.GHCP_FAMILY_FALLBACK;
++  try {
++    delete process.env.GHCP_FAMILY_FALLBACK;
++    assert.match(resolve("claude-opus-4-5"), /^gemini-4-/);
++    process.env.GHCP_FAMILY_FALLBACK = "off";
++    assert.throws(() => resolve("claude-opus-4-5"), ModelUnavailableError);
++    assert.equal(resolve("claude-sonnet-5.5"), "claude-sonnet-5.5");
++  } finally {
++    if (before === undefined) delete process.env.GHCP_FAMILY_FALLBACK; else process.env.GHCP_FAMILY_FALLBACK = before;
++  }
++});
++
+ test("the /model picker lists the available Gemini 4 models, or all four when unknown", () => {
+   const all = primaryModelPicker();
+   assert.equal(all.replaceBuiltInOptions, true);

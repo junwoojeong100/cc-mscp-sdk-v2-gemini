@@ -12,7 +12,7 @@ GitHub Copilot의 **Gemini 4 모델 4종**(Argon · Carbon · Hydrogen · Neon)�
 
 **이미 쓰는 LiteLLM이 있다면** 새로 설치하지 않고 [그 LiteLLM에 연결](https://junwoojeong100.github.io/cc-mscp-sdk-v2-gemini/guide-litellm.html#existing)할 수 있습니다. 브리지를 `npm run bridge` 로 따로 켜고, 내 LiteLLM 설정에 Gemini 4 별칭 4개를 더한 뒤 `claude-gemini-litellm` 에 `LITELLM_BASE_URL` · `LITELLM_API_KEY` 를 알려 주면 됩니다.
 
-**회사 환경(개발자 약 500명, 기존 LiteLLM, Gemini 4 · Claude · GPT 8개 모델)** 은 [고객용 설치·운영 가이드](https://junwoojeong100.github.io/cc-mscp-sdk-v2-gemini/guide-enterprise.html)를 보세요. 브리지를 VM 의 서비스로 설치하고 LiteLLM 관리 UI 에서 8개 모델(Gemini 4 carbon · hydrogen · neon, Claude Sonnet 5.5 · Haiku 5.5, GPT 6.2 sol · 6.1 terra · 6 luna)을 등록하는 순서, 모델별 차이(추론 강도 · 컨텍스트 · 지연), 키 · 헤더 · 보안 · 부하 시험 · 운영을 다룹니다. **브리지 소스는 수정하지 않았고**, 현재 코드로 되는 것과 추가 구현이 필요한 것, 직접 실행해 확인한 것과 하지 못한 것을 가이드 안의 표로 나눴습니다. 계정 1개로 여러 사람의 요청을 처리하는 구성이 GitHub · Anthropic 등의 약관에 맞는지는 판단하지 않고 확인 항목으로만 적었습니다.
+**회사 환경(개발자 약 500명, 기존 LiteLLM, Gemini 4 · Claude · GPT 8개 모델)** 은 [고객용 설치·운영 가이드](https://junwoojeong100.github.io/cc-mscp-sdk-v2-gemini/guide-enterprise.html)를 보세요. 브리지를 VM 의 서비스로 설치하고 LiteLLM 관리 UI 에서 8개 모델(Gemini 4 carbon · hydrogen · neon, Claude Sonnet 5.5 · Haiku 5.5, GPT 6.2 sol · 6.1 terra · 6 luna)을 등록하는 순서, 모델별 차이(추론 강도 · 컨텍스트 한도 · 요금 구간 · 지연), 키 · 헤더 · 보안 · 부하 시험 · 운영을 다룹니다. **브리지 소스는 수정하지 않았고**(Claude · GPT 입력 한도를 올리는 패치는 참고용으로 임시 복사본에서만 8개 모델로 시험), 현재 코드로 되는 것과 추가 구현이 필요한 것, 직접 실행해 확인한 것과 하지 못한 것을 가이드 안의 표로 나눴습니다. 계정 1개로 여러 사람의 요청을 처리하는 구성이 GitHub · Anthropic 등의 약관에 맞는지는 판단하지 않고 확인 항목으로만 적었습니다.
 
 ```bash
 npm ci
@@ -33,7 +33,7 @@ gemini-litellm down
 |---|---|
 | `guide.html` · `guide-litellm.html` | 실습 가이드 (한 페이지, 캡처 내장) — `guide/template.html` · `guide/litellm.template.html` 에서 `npm run guide` · `npm run guide:litellm` 로 생성 |
 | `guide-enterprise.html` | 고객용 설치·운영 가이드 (한 페이지, 캡처 내장) — `guide/enterprise.template.html` · `verification/enterprise-guide.json` · `assets/enterprise/shots/` 에서 `npm run guide:enterprise` 로 생성. 영상이 없어 `TRACKS` 에 넣지 않았습니다 |
-| `examples/enterprise/` | 고객용 가이드가 인용하는 파일: 헤더 에코 시험 서버 · 부하 시험 · 인증 확인 스크립트와 모델 ID 대체 차단 참고 패치 (가이드의 부록이 이 파일을 그대로 싣습니다) |
+| `examples/enterprise/` | 고객용 가이드가 인용하는 파일: 헤더 에코 시험 서버 · 부하 시험 · 인증 확인 · 입력 한도 확인 스크립트와, 모델 ID 대체 차단 · Claude / GPT 입력 한도 상향 참고 패치 (가이드의 부록이 이 파일을 그대로 싣습니다) |
 | `site/` · `.github/workflows/pages.yml` · `scripts/build-site.mjs` | GitHub Pages: 랜딩 페이지, 배포 워크플로, 사이트 조립 스크립트. `main` 에 푸시하면 두 가이드를 다시 만들어 영상과 함께 배포합니다 (`npm run site` → `_site/`) |
 | `assets/` · `assets/litellm/` | 가이드의 영상 `demo.mp4` 와 화면 캡처 `shots/` (`npm run media:build` · `media:build:litellm` 로 생성) |
 | `bin/` · `src/` | 런처와 브리지. `claude-gemini`, `claude-gemini-litellm`, `gemini-litellm`, `gemini-models`, `gemini-doctor`, `gemini-lab` … |
