@@ -1,6 +1,6 @@
 name: Pages
 
-# Every push to main rebuilds both guides from their templates and publishes them to
+# Every push to main rebuilds the guides from their templates and publishes them to
 # GitHub Pages, together with the landing page (site/) and the demo videos.
 # One-time setup, already done for this repository:
 #   gh api -X POST repos/<owner>/<repository>/pages -f build_type=workflow
@@ -36,11 +36,12 @@ jobs:
         run: |
           npm run --silent guide
           npm run --silent guide:litellm
+          npm run --silent guide:enterprise
 
       - name: Warn when the committed guides were out of date
         run: |
-          if ! git diff --quiet -- guide.html guide-litellm.html; then
-            echo "::warning title=Committed guides are out of date::guide.html or guide-litellm.html differs from a fresh build. Run npm run guide && npm run guide:litellm and commit the result."
+          if ! git diff --quiet -- guide.html guide-litellm.html guide-enterprise.html; then
+            echo "::warning title=Committed guides are out of date::A guide differs from a fresh build. Run npm run guide && npm run guide:litellm && npm run guide:enterprise and commit the result."
           fi
 
       - name: Assemble the site

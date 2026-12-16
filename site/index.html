@@ -104,13 +104,29 @@ main h2:not(:first-child){margin-top:40px}
     </article>
   </div>
 
-  <h2>두 가이드 모두</h2>
+  <h2>두 실습 가이드 모두</h2>
   <ul class="plain">
     <li>화면 캡처와 녹화 영상이 따라 하는 순서대로 들어 있습니다.</li>
     <li>작성 환경에서 실제로 Gemini 4를 호출해 확인한 검증 결과 표가 있습니다.</li>
     <li>막힐 때 보는 문제 해결 표와 한계·범위를 정리했습니다.</li>
   </ul>
-  <p class="note"><b>비공식 구성입니다.</b> Anthropic도 GitHub도 이 조합을 지원하지 않습니다. 개인 실험·연구용으로 쓰세요.</p>
+
+  <h2>회사 환경에 설치 · 운영하려면</h2>
+  <div class="cards">
+    <article class="card">
+      <span class="tag">고객용 · 운영</span>
+      <h3>사내 LiteLLM 으로 Copilot 의 Claude 쓰기</h3>
+      <ol class="flow"><li>개발자 PC</li><li>기존 LiteLLM</li><li>브리지</li><li>Copilot SDK</li><li>Claude</li></ol>
+      <p>개발자 약 500명이 쓰는 구성을 가정한 설치 · 운영 가이드입니다. LiteLLM 관리 UI 에서 모델을 등록하는 순서, 키 · 헤더 · 보안, 부하 시험, 운영 체크리스트를 다룹니다.</p>
+      <p>직접 실행해 확인한 것과 하지 못한 것을 표로 나눠 두었고, 계정 1개로 여러 명의 요청을 처리하는 구성의 약관 확인 항목도 정리했습니다.</p>
+      <div class="actions">
+        <a class="btn" href="guide-enterprise.html">고객용 설치·운영 가이드 열기</a>
+        <a class="btn ghost" href="guide-enterprise.html#verified">검증한 것 · 못한 것</a>
+      </div>
+    </article>
+  </div>
+
+  <p class="note"><b>비공식 구성입니다.</b> Anthropic도 GitHub도 이 조합을 지원하지 않습니다. 실습 가이드는 개인 실험·연구용입니다. 고객용 가이드를 회사에서 쓰려면 그 안의 약관 확인 항목을 먼저 해결하세요.</p>
 </main>
 
 <footer class="wrap foot">

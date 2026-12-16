@@ -45,6 +45,7 @@
     "media:build:litellm": "node scripts/media/build.mjs --via litellm",
     "guide": "node scripts/build-guide.mjs",
     "guide:litellm": "node scripts/build-guide.mjs --via litellm",
+    "guide:enterprise": "node scripts/build-enterprise-guide.mjs",
     "site": "node scripts/build-site.mjs"
   },
   "dependencies": {

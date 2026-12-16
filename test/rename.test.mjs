@@ -13,7 +13,7 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // Not source: dependencies, recordings, runtime state and the built site. The guides are
 // built from their templates, which take the name from package.json.
 const SKIPPED_DIRECTORIES = new Set(["node_modules", ".media", ".runtime", ".verify-runs", ".git", "assets", "_site"]);
-const SKIPPED_FILES = new Set(["package.json", "package-lock.json", ...Object.values(TRACKS).map((track) => track.guide)]);
+const SKIPPED_FILES = new Set(["package.json", "package-lock.json", "guide-enterprise.html", ...Object.values(TRACKS).map((track) => track.guide)]);
 
 function* sourceFiles(directory) {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
@@ -45,7 +45,7 @@ test("the lockfile names no package feed, so it installs through whatever regist
 test("package.json's homepage is the repository's GitHub Pages address, and the README links the guides through it", () => {
   assert.match(homepage, new RegExp(`^https://[a-z0-9-]+\\.github\\.io/${escapeRegExp(name)}/$`), "homepage must be https://<owner>.github.io/<name>/ for the current name");
   const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
-  for (const target of ["", "guide.html", "guide.html#video", "guide-litellm.html", "guide-litellm.html#video"]) {
+  for (const target of ["", "guide.html", "guide.html#video", "guide-litellm.html", "guide-litellm.html#video", "guide-enterprise.html"]) {
     assert.ok(readme.includes(`](${homepage}${target})`), `README.md must link ${homepage}${target}; after renaming the repository, update its github.io links`);
   }
 });

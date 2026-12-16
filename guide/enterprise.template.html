@@ -1,0 +1,1881 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Code로 Copilot의 Claude 쓰기 (사내 LiteLLM 게이트웨이 편) — 고객용 설치·운영 가이드</title>
+<meta name="description" content="개발자 약 500명의 Claude Code → 기존 LiteLLM → 같은 VM의 브리지(Microsoft Copilot SDK) → GitHub Copilot이 제공하는 Claude 모델. LiteLLM UI 모델 등록, 개발자 PC 설정, 검증, 운영, 보안을 다루는 고객용 설치·운영 가이드">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235b3df5'/%3E%3Ctext x='16' y='23' font-size='20' font-weight='700' text-anchor='middle' fill='white' font-family='sans-serif'%3EC%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f7f7fb; --fg:#1b1c20; --muted:#5d6068; --card:#ffffff; --line:#e2e4ec; --soft:#f0f1f6;
+  --brand:#5b3df5; --brand-soft:#efeaff; --brand-fg:#ffffff;
+  --ok:#127a38; --ok-soft:#e5f5ea; --warn:#8a5700; --warn-soft:#fff3d4; --bad:#b3261e; --bad-soft:#fde8e6; --tip:#0b5cad; --tip-soft:#e4f0fc;
+  --code-bg:#12141b; --code-fg:#e7e7ea; --shadow:0 1px 2px rgba(20,20,40,.06),0 10px 30px rgba(20,20,40,.07);
+  --radius:14px;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0e0f13; --fg:#ececf1; --muted:#a3a6b0; --card:#16181e; --line:#2a2d36; --soft:#1d2028;
+    --brand:#a592ff; --brand-soft:#241f4d; --brand-fg:#14102e;
+    --ok:#74d68e; --ok-soft:#10301b; --warn:#f0bc52; --warn-soft:#3a2c09; --bad:#ff8f86; --bad-soft:#3d1713; --tip:#7ab8f5; --tip-soft:#10294a;
+    --code-bg:#0a0b10; --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--brand);text-underline-offset:3px}
+code,kbd,pre{font-family:"SF Mono",Menlo,Consolas,"Apple SD Gothic Neo",monospace}
+code{font-size:.9em;background:var(--soft);padding:.12em .42em;border-radius:6px;overflow-wrap:break-word}
+kbd{display:inline-block;min-width:1.7em;text-align:center;font-size:.85em;padding:.05em .5em;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;background:var(--card)}
+h1,h2,h3,h4{line-height:1.3;letter-spacing:-.02em;margin:0}
+p{margin:.7em 0}
+small{color:var(--muted)}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+
+/* hero */
+.hero{background:radial-gradient(1200px 400px at 85% -10%,rgba(125,95,255,.28),transparent 60%),linear-gradient(180deg,#17142e,#0f0e1d);color:#f4f3fb;padding:56px 0 40px}
+.hero .eyebrow{display:inline-block;font-size:13px;font-weight:600;letter-spacing:.08em;color:#cfc6ff;background:rgba(255,255,255,.08);padding:5px 12px;border-radius:999px;margin-bottom:18px}
+.hero h1{font-size:clamp(30px,5vw,52px);font-weight:800;margin-bottom:14px}
+.hero h1 em{font-style:normal;background:linear-gradient(90deg,#b9a8ff,#7fd6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero h1 .subtitle{display:block;font-size:.42em;font-weight:600;color:#cfc6ff;margin-top:10px;letter-spacing:-.01em}
+.hero p.lead{font-size:clamp(16px,2vw,20px);color:#d8d6ea;max-width:46em;margin:0 0 22px}
+.badges{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 26px}
+.badge{font-size:13.5px;padding:6px 13px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:#f0eefc}
+.badge.ok{background:rgba(46,160,90,.22);border-color:rgba(90,210,130,.5)}
+.badge.warn{background:rgba(240,188,82,.18);border-color:rgba(240,188,82,.55)}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:12px;font-weight:700;text-decoration:none;border:1px solid transparent;cursor:pointer;font-size:15px}
+.btn.primary{background:#7c5cff;color:#fff}
+.btn.ghost{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.22)}
+
+/* layout */
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:44px;padding:36px 24px 80px}
+.toc{position:sticky;top:20px;align-self:start;max-height:calc(100vh - 40px);overflow:auto;font-size:14.5px}
+.toc b{display:block;font-size:12px;letter-spacing:.1em;color:var(--muted);margin:0 0 10px 10px}
+.toc a{display:block;padding:6px 10px;border-radius:8px;color:var(--muted);text-decoration:none;line-height:1.4}
+.toc a:hover{background:var(--soft);color:var(--fg)}
+.toc a.active{background:var(--brand-soft);color:var(--brand);font-weight:700}
+.toc a.sub{padding-left:22px;font-size:13.5px}
+.toc .sep{height:1px;background:var(--line);margin:10px 10px}
+main{min-width:0}
+section{margin:0 0 64px}
+section>h2{font-size:28px;margin-bottom:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.step-no{display:inline-flex;align-items:center;justify-content:center;background:var(--brand);color:var(--brand-fg);font-size:13px;font-weight:800;letter-spacing:.04em;border-radius:999px;padding:4px 13px}
+.step-no.alt{background:transparent;color:var(--brand);box-shadow:inset 0 0 0 1.5px var(--brand)}
+.goal{color:var(--muted);font-size:17px;margin:0 0 18px}
+h3{font-size:19px;margin:30px 0 8px}
+h4{font-size:16px;margin:22px 0 6px}
+
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 8px}
+.cards.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px 20px 18px;box-shadow:var(--shadow)}
+.card h3{margin:0 0 8px;font-size:18px}
+.card p,.card li{font-size:15px;line-height:1.65;margin:.3em 0}
+.card ul{padding-left:1.1em;margin:.4em 0 0}
+.card.ok{border-top:4px solid var(--ok)}
+.card.bad{border-top:4px solid var(--bad)}
+.card.warn{border-top:4px solid var(--warn)}
+
+/* code */
+.code{position:relative;background:var(--code-bg);color:var(--code-fg);border-radius:12px;margin:14px 0}
+.code pre{margin:0;padding:16px 92px 16px 18px;overflow:auto;font-size:14.5px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.code .copy{position:absolute;top:10px;right:10px;font:600 12.5px/1 -apple-system,"Apple SD Gothic Neo",sans-serif;color:#d8d8e0;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:7px 11px;cursor:pointer}
+.code .copy:hover{background:rgba(255,255,255,.2)}
+.code .c{color:#8b90a0}
+.code .label{display:block;font:600 12px/1 -apple-system,"Apple SD Gothic Neo",sans-serif;color:#9aa0b4;padding:12px 18px 0;letter-spacing:.04em}
+.code .label+pre{padding-top:10px}
+.code code{background:none;padding:0;font-size:inherit}
+.fill{background:rgba(240,188,82,.2);color:#f6cf7a;border-radius:4px;padding:0 3px;font-weight:700}
+p .fill,li .fill,td .fill,th .fill{color:var(--warn);background:var(--warn-soft)}
+
+/* screenshots */
+figure.shot{margin:18px 0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
+figure.shot img{display:block;width:100%;height:auto;border-radius:10px;cursor:zoom-in}
+figure.shot figcaption{font-size:14.5px;color:var(--muted);margin:10px 4px 2px;line-height:1.6}
+figure.shot figcaption b{color:var(--fg)}
+figure.shot.small{max-width:560px}
+.zoomhint{font-size:13px;color:var(--muted);margin:6px 0 4px}
+
+/* callouts */
+.callout{border-radius:12px;padding:14px 18px;margin:16px 0;border:1px solid;font-size:15.5px}
+.callout b.t{display:block;margin-bottom:2px}
+.callout.ok{background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
+.callout.ok b.t{color:var(--ok)}
+.callout.warn{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 40%,transparent)}
+.callout.warn b.t{color:var(--warn)}
+.callout.bad{background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 40%,transparent)}
+.callout.bad b.t{color:var(--bad)}
+.callout.tip{background:var(--tip-soft);border-color:color-mix(in srgb,var(--tip) 35%,transparent)}
+.callout.tip b.t{color:var(--tip)}
+.callout ul,.callout ol{margin:.3em 0 .2em;padding-left:1.2em}
+.callout p{margin:.35em 0}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:14px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{font-size:13px;color:var(--muted);background:var(--soft);white-space:nowrap}
+tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+th[scope=row]{font-weight:600}
+th small,td small{display:block;font-weight:400;font-size:12.5px;line-height:1.5;margin-top:2px}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.ok{color:var(--ok);font-weight:700}
+.chip{display:inline-block;font:600 12px/1 "SF Mono",Menlo,monospace;padding:4px 7px;border-radius:6px;background:var(--soft);margin:0 4px 4px 0;color:var(--muted)}
+.chip.hot{background:var(--brand-soft);color:var(--brand)}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;margin-left:8px}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.pill{display:inline-block;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;margin:0 6px 2px 0;letter-spacing:.02em;white-space:nowrap;vertical-align:1px}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.tip{background:var(--tip-soft);color:var(--tip)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.mute{background:var(--soft);color:var(--muted)}
+table.scope.ok thead th:last-child{color:var(--ok)}
+table.scope.tip thead th:last-child{color:var(--tip)}
+table.scope.bad thead th:last-child{color:var(--bad)}
+table.scope th[scope=row]{width:150px}
+table.compact{font-size:14px}
+table.compact th,table.compact td{padding:8px 11px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:16px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+.stat b{display:block;font-size:26px;line-height:1.2;letter-spacing:-.02em}
+.stat span{font-size:13.5px;color:var(--muted)}
+.stat.ok b{color:var(--ok)}
+.stat.bad b{color:var(--bad)}
+dl.env{display:grid;grid-template-columns:150px 1fr;gap:6px 14px;margin:12px 0;font-size:15px}
+dl.env dt{color:var(--muted)} dl.env dd{margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:8px 24px;margin:14px 0;padding:14px 18px;background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:14.5px}
+.legend div{display:flex;align-items:center;gap:8px}
+.legend .sample{font-family:"SF Mono",Menlo,monospace;font-size:13px;background:var(--code-bg);color:var(--code-fg);padding:3px 9px;border-radius:7px}
+ol.steps{padding-left:1.3em;margin:.5em 0}
+ol.steps li{margin:.35em 0}
+ul.checks{list-style:none;padding-left:0}
+ul.checks li{margin:.5em 0}
+ul.checks label{cursor:pointer;display:flex;gap:9px;align-items:flex-start;font-size:15px;line-height:1.55}
+ul.checks input{margin-top:.38em;accent-color:var(--brand)}
+blockquote.quote{margin:10px 0;padding:10px 16px;border-left:4px solid var(--line);background:var(--soft);border-radius:0 10px 10px 0;font-size:14.5px;line-height:1.65}
+blockquote.quote cite{display:block;font-style:normal;font-size:12.5px;color:var(--muted);margin-top:4px}
+
+/* diagrams */
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);margin:16px 0}
+.diagram svg{display:block;width:100%;height:auto}
+.diagram .box{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+.diagram .brand{fill:var(--brand-soft);stroke:var(--brand);stroke-width:1.8}
+.diagram .gem{fill:var(--ok-soft);stroke:var(--ok);stroke-width:1.5}
+.diagram .warnbox{fill:var(--warn-soft);stroke:var(--warn);stroke-width:1.5}
+.diagram .group{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:7 6}
+.diagram .t1{fill:var(--fg);font:700 19px -apple-system,"Apple SD Gothic Neo",sans-serif}
+.diagram .t2{fill:var(--muted);font:500 14.5px -apple-system,"Apple SD Gothic Neo",sans-serif}
+.diagram .t3{fill:var(--muted);font:600 13.5px -apple-system,"Apple SD Gothic Neo",sans-serif}
+.diagram .t3b{fill:var(--brand);font:700 13.5px -apple-system,"Apple SD Gothic Neo",sans-serif}
+.diagram .t3w{fill:var(--warn);font:700 13.5px -apple-system,"Apple SD Gothic Neo",sans-serif}
+.diagram .tg{fill:var(--ok);font:700 15px -apple-system,"Apple SD Gothic Neo",sans-serif}
+.diagram .line{stroke:var(--muted);stroke-width:2;fill:none}
+.diagram .dash{stroke:var(--brand);stroke-width:2;fill:none;stroke-dasharray:6 5}
+.diagram .ah{fill:var(--muted)}
+.diagram .ahb{fill:var(--brand)}
+
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 16px;margin:12px 0}
+details summary{cursor:pointer;font-weight:700;padding:10px 0}
+ul.plain{padding-left:1.25em;margin:.5em 0}
+ul.plain li{margin:.3em 0}
+footer{border-top:1px solid var(--line);padding:28px 0 60px;color:var(--muted);font-size:14px}
+dialog#zoom{border:0;padding:0;background:transparent;max-width:96vw;max-height:94vh}
+dialog#zoom::backdrop{background:rgba(5,5,12,.82)}
+dialog#zoom img{display:block;max-width:96vw;max-height:92vh;border-radius:10px;cursor:zoom-out}
+
+@media (max-width:980px){
+  .layout{grid-template-columns:1fr;gap:10px}
+  .toc{position:static;max-height:none;display:flex;gap:6px;overflow-x:auto;margin:0 -24px;padding:0 24px 8px}
+  .toc b,.toc .sep{display:none}
+  .toc a{white-space:nowrap;background:var(--card);border:1px solid var(--line)}
+  .cards,.stats{grid-template-columns:1fr 1fr}
+}
+@media (max-width:620px){ .cards,.cards.two,.stats{grid-template-columns:1fr} dl.env{grid-template-columns:1fr} .code pre{padding-right:18px} .code .copy{position:static;margin:0 0 12px 14px} .tablewrap table{min-width:560px} }
+@media print{
+  .toc,.cta,.copy{display:none!important}
+  .layout{display:block} body{background:#fff;color:#000} figure.shot,.card,.callout,.diagram{box-shadow:none;break-inside:avoid}
+}
+</style>
+</head>
+<body id="top">
+
+<header class="hero">
+  <div class="wrap">
+    <span class="eyebrow">고객용 설치·운영 가이드 · Claude Code × LiteLLM × GitHub Copilot</span>
+    <h1>Claude Code로 <em>Copilot의 Claude</em> 쓰기<span class="subtitle">사내 LiteLLM 게이트웨이 편 — 고객용 설치·운영 가이드</span></h1>
+    <p class="lead">개발자 약 500명의 <b>Claude Code → 기존 LiteLLM → 같은 VM의 브리지 → GitHub Copilot이 제공하는 Claude 모델</b>. GitHub 인증은 VM의 브리지 한 곳에서만 합니다. LiteLLM <b>관리 UI</b>로 모델을 등록하는 순서를 화면과 함께 설명하고, 현재 코드로 되는 것과 <b>추가 구현이 필요한 것</b>을 구분했습니다. 이전 가이드(<a href="{{pages-url}}guide-litellm.html" style="color:inherit">LiteLLM 경유 · Gemini 4</a>)의 구성을 Claude 모델과 사내 운영 환경에 맞게 다시 쓴 문서입니다.</p>
+    <div class="badges">
+      <span class="badge ok">✓ 직접 확인 {{count:tested}}항목</span>
+      <span class="badge">LiteLLM UI v{{litellm-version}} 기준</span>
+      <span class="badge">Claude Code {{claude-version}}</span>
+      <span class="badge">{{sdk-package}} {{sdk-version}}</span>
+      <span class="badge">검증일 {{verify-date}}</span>
+      <span class="badge warn">비공식 · Copilot 계정 1개로 전체 처리</span>
+    </div>
+    <div class="cta">
+      <a class="btn primary" href="#summary">먼저 알아둘 것 →</a>
+      <a class="btn ghost" href="#s6">LiteLLM UI 모델 등록 →</a>
+      <a class="btn ghost" href="#verified">검증한 것 · 못한 것</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-label="목차">
+    <b>목차</b>
+    <a href="#summary">한눈에 보기</a>
+    <a href="#read">읽는 법 · 예시 환경</a>
+    <div class="sep"></div>
+    <a href="#arch">구조</a>
+    <a class="sub" href="#keys">키 4종의 구분</a>
+    <a class="sub" href="#single">계정 1개 구조 · 확인 항목</a>
+    <a href="#scope-code">코드 · 설정 변경 범위</a>
+    <a class="sub" href="#models">Claude 모델 · 컨텍스트 · 추론</a>
+    <a href="#prep">사전 준비</a>
+    <a class="sub" href="#backup">백업 · 현재 설정 확인</a>
+    <div class="sep"></div>
+    <a href="#s1">STEP 1 · 브리지 설치</a>
+    <a href="#s2">STEP 2 · Copilot 인증</a>
+    <a href="#s3">STEP 3 · 서비스 등록</a>
+    <a href="#s4">STEP 4 · 브리지 단독 점검</a>
+    <a href="#s5">STEP 5 · LiteLLM과 연결</a>
+    <a href="#s6">STEP 6 · UI 모델 등록</a>
+    <a href="#s7">STEP 7 · 헤더 전달 · 키 발급</a>
+    <a href="#s8">STEP 8 · 개발자 PC 설정</a>
+    <a href="#s9">STEP 9 · 종단 간 검증</a>
+    <div class="sep"></div>
+    <a href="#security">보안 · 데이터</a>
+    <a href="#change">변경 관리 · 롤백</a>
+    <a href="#capacity">용량 · 가용성</a>
+    <a href="#ops">운영</a>
+    <a href="#trouble">장애 해결</a>
+    <a href="#checklist">운영 체크리스트</a>
+    <div class="sep"></div>
+    <a href="#verified">검증 범위</a>
+    <a href="#refs">참고 자료</a>
+    <a href="#appendix">부록</a>
+  </nav>
+
+  <main>
+
+  <section id="summary">
+    <h2>한눈에 보기</h2>
+    <p class="goal">결론부터: <b>현재 코드로 Claude 모델 호출은 됩니다(직접 확인).</b> 다만 그대로 전 직원에게 열기 전에 알아야 할 것이 세 가지 있습니다. 코드·설정·구조 세 층으로 나눠 적었습니다.</p>
+    <div class="cards">
+      <div class="card ok">
+        <h3>① 현재 구현으로 되는 것</h3>
+        <ul>
+          <li>Claude Code → LiteLLM → 브리지 → Copilot의 <code>claude-sonnet-5.5</code> · <code>claude-sonnet-5</code> · <code>claude-haiku-5.5</code> 호출, 스트리밍, 도구 사용, 서브에이전트, 추론 강도(<code>medium</code> · <code>high</code> · <code>xhigh</code> · <code>max</code> 적용 확인)</li>
+          <li>LiteLLM <b>UI v{{litellm-version}}</b> 에서 API base · 브리지 인증 · 모델 메타데이터 입력, 헤더 전달 토글, 모델 일시 중지(Pause)</li>
+          <li>개발자별 가상 키로 허용 모델 · 요청 한도 제한(429)</li>
+        </ul>
+      </div>
+      <div class="card bad">
+        <h3>② 추가 구현이 필요한 것</h3>
+        <ul>
+          <li><b>알 수 없는 Claude ID가 조용히 Gemini 4로 대체</b>됩니다(HTTP 200). 응답에 알림이 없습니다</li>
+          <li>Sonnet 계열 <b>컨텍스트 한도 200k</b>(카탈로그는 1M). 브리지가 긴 컨텍스트 티어를 Gemini에만 요청합니다</li>
+          <li>오래된 세션 파일(프롬프트 평문)을 주기적으로 지우는 기능 없음, 설치 토큰(<code>ghs_</code>) 갱신 미지원</li>
+          <li>→ <a href="#scope-code">코드 · 설정 변경 범위</a>, 참고 패치는 <a href="#appendix-patch">부록 A</a></li>
+        </ul>
+      </div>
+      <div class="card warn">
+        <h3>③ 구조상 한계 (설정으로 해결되지 않음)</h3>
+        <ul>
+          <li>모든 요청이 <b>VM의 Copilot 계정 1개</b>로 처리됩니다. 개발자별 Copilot 권한 · 사용량 · 정책은 <b>자동 적용되지 않습니다</b></li>
+          <li>이 구성이 GitHub · Anthropic 약관상 허용되는지는 <b>확인 전에는 단정할 수 없습니다</b> → <a href="#single">확인할 항목</a></li>
+          <li>VM · 브리지 · 계정이 각각 단일 장애점입니다</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout bad"><b class="t">처음부터 하지 말아야 할 것</b>
+      <ul>
+        <li><b>LiteLLM 마스터 키를 개발자에게 배포</b>하지 마세요. 개발자에게는 가상 키만 줍니다.</li>
+        <li>가상 키를 만들 때 <b>Models 를 비워 두지 마세요.</b> 비우면 이 LiteLLM의 <b>모든 모델</b>이 허용됩니다(직접 확인).</li>
+        <li>브리지 포트를 VM 의 외부 인터페이스(<code>0.0.0.0</code> 포함)에 열거나 외부에 노출하지 마세요. 기본값은 루프백 전용입니다. 컨테이너 안에서 <code>0.0.0.0</code> 을 쓰는 것은 그 포트를 호스트에 게시하지 않거나(<a href="#s5">STEP 5 ③</a>) 호스트의 <code>127.0.0.1</code> 로만 게시하는 경우(④)뿐입니다.</li>
+        <li>UI의 <code>Forward LLM provider auth headers</code> 는 켜지 마세요(클라이언트가 보낸 키가 배포의 키를 덮을 수 있는 BYOK용 설정).</li>
+        <li>운영 중인 <code>config.yaml</code> 을 통째로 덮어쓰거나 LiteLLM을 임의로 재시작하지 마세요. 이 가이드는 그런 명령을 쓰지 않습니다.</li>
+      </ul></div>
+    <div class="stats">{{checks:summary}}</div>
+    <p><small>“직접 확인”은 작성자 환경(macOS · LiteLLM {{litellm-version}} · Claude Code {{claude-version}})에서 실제로 실행해 본 것입니다. Linux VM · 컨테이너 · TLS · Windows PC 같은 실제 배포 환경은 <b>실행하지 않았고</b> 표시해 두었습니다. 전체 목록은 <a href="#verified">검증 범위</a>입니다.</small></p>
+  </section>
+
+  <section id="read">
+    <h2>읽는 법 · 예시 환경</h2>
+    <p class="goal">값마다 “그대로 복사”와 “직접 채움”을 색으로 구분합니다. 검증 수준도 항목마다 붙였습니다.</p>
+    <div class="legend">
+      <div><span class="sample">그대로 복사하는 값</span> 코드 블록의 일반 글자</div>
+      <div><span class="sample"><span class="fill">&lt;직접 채울 값&gt;</span></span> 노란 강조 + 꺾쇠. 고객 환경에 맞게 바꿔야 합니다</div>
+      <div><span class="pill ok">직접 확인</span> 작성자 환경에서 실행해 확인</div>
+      <div><span class="pill tip">공식 문서</span> 링크한 공식 문서·소스로 확인</div>
+      <div><span class="pill bad">미검증</span> 실행하지 못함. 먼저 시험 환경에서 확인</div>
+    </div>
+    <h3>예시 환경과 다른 환경의 차이</h3>
+    <p>VM과 PC의 운영체제가 정해져 있지 않아 아래를 <b>예시</b>로 썼습니다. 직접 검증은 macOS에서만 했습니다.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>대상</th><th>이 가이드의 예시</th><th>다른 환경이면</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">브리지 · LiteLLM VM</th><td>Ubuntu 22.04/24.04 LTS (x86_64), systemd, Node.js 22 LTS <span class="pill bad">미검증</span></td><td>RHEL 계열은 <code>useradd</code> · SELinux 컨텍스트 · <code>firewalld</code> 로 바꿉니다. Alpine(musl)은 SDK 가 <code>linuxmusl</code> 런타임 패키지를 받습니다(<span class="pill tip">공식 문서</span> 패키지 메타데이터). Windows Server 는 다루지 않습니다.</td></tr>
+          <tr><th scope="row">LiteLLM 실행 방식</th><td>호스트 프로세스 또는 Docker/Compose — <a href="#s5">STEP 5</a> 에서 두 경우를 구분</td><td>Kubernetes 는 다루지 않습니다. 같은 Pod 의 사이드카로 브리지를 두면 <code>127.0.0.1</code> 연결이 되지만 검증하지 않았습니다.</td></tr>
+          <tr><th scope="row">개발자 PC</th><td>macOS · Windows 11 · Linux. 설정 파일 경로는 OS별로 <a href="#s8">STEP 8</a> 에 표로 정리</td><td>WSL 은 <code>wslInheritsWindowsSettings</code> 가 <code>true</code> 일 때만 Windows 의 관리 설정을 읽습니다(<span class="pill tip">공식 문서</span> <a href="https://code.claude.com/docs/en/llm-gateway-rollout">rollout</a>).</td></tr>
+          <tr><th scope="row">직접 검증한 환경</th><td>{{workstation}} · Node {{node-version}} · PostgreSQL {{postgres-version}}</td><td>명령 문법(<code>systemctl</code> · <code>journalctl</code> · <code>ss</code>)은 Linux 기준 예시입니다.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>검증한 버전</h3>
+    <dl class="env">
+      <dt>검증일</dt><dd>{{verify-date}}</dd>
+      <dt>LiteLLM</dt><dd>{{litellm-version}} (UI 문구도 이 버전 기준 · 이 날짜 PyPI 최신은 {{litellm-latest}}, 작성 환경의 패키지 미러에는 {{litellm-version}} 까지)</dd>
+      <dt>Claude Code</dt><dd>{{claude-version}}</dd>
+      <dt>Copilot SDK</dt><dd>{{sdk-package}} {{sdk-version}} · 런타임 {{runtime-version}}</dd>
+      <dt>브리지 소스</dt><dd>이 저장소 <a href="{{src-url}}/src/server.mjs">커밋 {{source-commit}}</a> (수정하지 않음)</dd>
+    </dl>
+    <div class="callout tip"><b class="t">이 가이드가 하지 않는 것</b>
+      <p>GitHub · Anthropic · LiteLLM 의 약관이나 계약을 <b>해석하거나 허용 여부를 판단하지 않습니다.</b> 관련 공식 문장을 그대로 인용하고 확인할 질문만 적었습니다. LiteLLM 자체의 업그레이드도 다루지 않으며, 기존 서비스의 설정 파일을 덮어쓰거나 서비스를 재시작하는 명령은 넣지 않았습니다.</p></div>
+  </section>
+
+  <section id="arch">
+    <h2>구조 — 요청은 이렇게 흐릅니다</h2>
+    <p class="goal">Claude Code는 Anthropic 서버 대신 <b>사내 LiteLLM</b>에 말을 겁니다. LiteLLM은 같은 VM의 <b>브리지</b>로 넘기고, 브리지가 Microsoft Copilot SDK(구 GitHub Copilot SDK)로 GitHub Copilot의 Claude 모델을 호출합니다. 개발자 PC에는 GitHub 로그인이 없습니다.</p>
+    <div class="diagram">
+      <svg viewBox="0 0 1120 430" role="img" aria-label="개발자 PC의 Claude Code가 TLS 종단을 거쳐 LiteLLM, 같은 VM의 브리지, Copilot 런타임을 지나 GitHub Copilot의 Claude 모델을 호출하는 경로. 개발자 가상 키, 브리지 키, Copilot 자격증명 세 가지 키가 각 구간에서 쓰인다">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="ah"/></marker>
+          <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="ahb"/></marker>
+        </defs>
+        <rect class="box" x="8" y="76" width="172" height="150" rx="16"/>
+        <text class="t1" x="94" y="110" text-anchor="middle">개발자 PC</text>
+        <text class="t2" x="94" y="136" text-anchor="middle">Claude Code × 약 500</text>
+        <text class="t2" x="94" y="158" text-anchor="middle">개발자별 가상 키</text>
+        <text class="t2" x="94" y="180" text-anchor="middle">GitHub 로그인 없음</text>
+
+        <rect class="box" x="214" y="96" width="118" height="110" rx="14"/>
+        <text class="t1" x="273" y="130" text-anchor="middle">TLS 종단</text>
+        <text class="t2" x="273" y="154" text-anchor="middle">리버스 프록시</text>
+        <text class="t2" x="273" y="176" text-anchor="middle">(고객 환경)</text>
+
+        <rect class="group" x="366" y="22" width="746" height="394" rx="18"/>
+        <text class="t3" x="384" y="46">같은 VM</text>
+
+        <rect class="brand" x="392" y="76" width="212" height="150" rx="16"/>
+        <text class="t1" x="498" y="110" text-anchor="middle">LiteLLM (기존)</text>
+        <text class="t2" x="498" y="136" text-anchor="middle">관리 UI · 가상 키 · 한도</text>
+        <text class="t2" x="498" y="158" text-anchor="middle">별칭 ghcp-claude-*</text>
+        <text class="t2" x="498" y="180" text-anchor="middle">헤더 전달 설정</text>
+
+        <rect class="box" x="392" y="290" width="212" height="96" rx="14"/>
+        <text class="t1" x="498" y="326" text-anchor="middle">PostgreSQL</text>
+        <text class="t2" x="498" y="350" text-anchor="middle">모델 · 키 · 설정</text>
+
+        <rect class="box" x="660" y="76" width="196" height="150" rx="16"/>
+        <text class="t1" x="758" y="110" text-anchor="middle">브리지</text>
+        <text class="t2" x="758" y="136" text-anchor="middle">Node.js · 127.0.0.1:4142</text>
+        <text class="t2" x="758" y="158" text-anchor="middle">Messages API ⇄ SDK</text>
+        <text class="t2" x="758" y="180" text-anchor="middle">브리지 키로 인증</text>
+
+        <rect class="warnbox" x="660" y="290" width="196" height="96" rx="14"/>
+        <text class="t1" x="758" y="324" text-anchor="middle">Copilot 런타임</text>
+        <text class="t2" x="758" y="348" text-anchor="middle">자식 프로세스</text>
+        <text class="t3w" x="758" y="370" text-anchor="middle">세션 파일에 평문 저장</text>
+
+        <rect class="gem" x="912" y="76" width="190" height="150" rx="16"/>
+        <text class="t1" x="1007" y="110" text-anchor="middle">GitHub Copilot</text>
+        <text class="tg" x="1007" y="140" text-anchor="middle">Claude 모델</text>
+        <text class="t2" x="1007" y="164" text-anchor="middle">Copilot 계정 1개</text>
+        <text class="t2" x="1007" y="186" text-anchor="middle">조직 정책 · 요금</text>
+
+        <path class="line" d="M180 151 L212 151" marker-end="url(#ah)"/>
+        <text class="t3" x="196" y="136" text-anchor="middle">HTTPS</text>
+        <path class="line" d="M332 151 L390 151" marker-end="url(#ah)"/>
+        <text class="t3b" x="361" y="136" text-anchor="middle">① 가상 키</text>
+        <path class="line" d="M604 151 L658 151" marker-end="url(#ah)"/>
+        <text class="t3b" x="631" y="136" text-anchor="middle">② 브리지 키</text>
+        <text class="t3" x="631" y="174" text-anchor="middle">HTTP</text>
+        <path class="line" d="M498 226 L498 288" marker-end="url(#ah)"/>
+        <path class="line" d="M758 226 L758 288" marker-end="url(#ah)"/>
+        <text class="t3" x="772" y="262">stdio</text>
+        <path class="dash" d="M856 338 C 960 338, 1007 290, 1007 228" marker-end="url(#ahb)"/>
+        <text class="t3b" x="948" y="330">③ Copilot 자격증명</text>
+        <text class="t3" x="948" y="352">HTTPS</text>
+        <text class="t3" x="60" y="300">Claude Code 는 GitHub 에 로그인하지 않습니다.</text>
+        <text class="t3" x="60" y="322">Copilot 인증은 VM 의 런타임 한 곳에서만 합니다.</text>
+      </svg>
+    </div>
+    <ol class="steps">
+      <li>Claude Code 가 <code>POST /v1/messages</code>(스트리밍)를 LiteLLM 에 보냅니다. 개발자 <b>가상 키</b>(①)로 인증하고, 세션 ID(<code>x-claude-code-session-id</code>) · 서브에이전트 ID(<code>x-claude-code-agent-id</code>) 헤더를 붙입니다(<a href="https://code.claude.com/docs/en/llm-gateway-protocol#request-headers">공식 문서</a>).</li>
+      <li>LiteLLM 이 요청의 별칭(예 <code>ghcp-claude-sonnet-5.5</code>)을 등록된 배포로 바꿔 브리지(<code>api_base</code>)로 보냅니다. 이때 <b>브리지 키</b>(②)를 <code>x-api-key</code> 로 붙이고, 헤더 전달이 켜져 있으면 세션 · 서브에이전트 ID 를 그대로 넘깁니다.</li>
+      <li>브리지가 Copilot 런타임(자식 프로세스)에 세션을 만들고 Copilot 모델 ID(예 <code>claude-sonnet-5.5</code>)로 호출합니다. <b>Copilot 자격증명</b>(③)은 이 구간에서만 쓰입니다.</li>
+      <li>응답은 같은 길을 거꾸로 스트리밍됩니다. LiteLLM 은 응답의 <code>model</code> 을 <b>별칭으로 바꿔</b> 돌려줍니다(직접 확인). 실제로 어떤 모델이 답했는지는 브리지 로그로 확인합니다(<a href="#models">아래</a>).</li>
+    </ol>
+  </section>
+
+  <section id="keys">
+    <h2>키 4종의 구분</h2>
+    <p class="goal">이름이 비슷해 가장 많이 헷갈리는 부분입니다. <b>용도가 다르고 서로 대신 쓸 수 없습니다.</b></p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>키</th><th>용도</th><th>누가 만들고 어디에 두나</th><th>개발자에게</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">① 개발자 LiteLLM 가상 키<small><code>sk-…</code></small></th><td>Claude Code → LiteLLM 인증 · 사용자별 허용 모델 · 한도 · 사용량 기록</td><td>LiteLLM 관리자가 UI/API 로 발급(<a href="#s7">STEP 7</a>). 개발자 PC 에는 <code>apiKeyHelper</code> 나 환경 변수로</td><td><b>개발자별 1개 발급</b></td></tr>
+          <tr><th scope="row">LiteLLM 마스터 키 · 관리자 계정</th><td>관리 UI · 관리 API 전권</td><td>고객 보안 정책에 따른 비밀 저장소. 가능하면 SSO 관리자 계정으로 UI 를 쓰고 마스터 키는 비상용</td><td><b>절대 배포 금지</b>(<a href="https://docs.litellm.ai/docs/proxy/security_best_practices">공식 문서</a>)</td></tr>
+          <tr><th scope="row">② 브리지 API 키<small><code>BRIDGE_API_KEY</code></small></th><td>LiteLLM → 브리지 인증. 브리지는 이 값이 없으면 시작하지 않습니다</td><td>고객이 무작위로 생성(<a href="#s3">STEP 3</a>). VM 의 환경 파일(권한 600)과 LiteLLM 모델 설정에 같은 값</td><td><b>알리지 않음</b></td></tr>
+          <tr><th scope="row">③ Copilot 자격증명</th><td>브리지(런타임) → GitHub Copilot 인증. 모든 요청이 이 계정 1개로 처리됩니다</td><td>VM 의 서비스 계정 영역(<a href="#s2">STEP 2</a>)</td><td><b>알리지 않음</b></td></tr>
+          <tr><th scope="row">LiteLLM salt key<small><code>LITELLM_SALT_KEY</code></small></th><td>DB 에 저장되는 모델 자격 값을 암호화하는 키</td><td>설정한 뒤에는 바꾸지 않습니다. 없으면 마스터 키로 대신하므로 별도 값을 권장(<a href="https://docs.litellm.ai/docs/proxy/model_management">공식 문서</a>)</td><td>알리지 않음</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="single">
+    <h2>계정 1개로 모든 요청을 처리하는 구조</h2>
+    <p class="goal">이 구성에서 GitHub Copilot 이 보는 사용자는 <b>브리지가 인증한 계정 하나</b>뿐입니다. 개발자 500명은 <b>LiteLLM 안에서만</b> 구분됩니다. 설정으로 바뀌는 사실이 아니라 구조입니다.</p>
+    <div class="cards two">
+      <div class="card">
+        <h3>LiteLLM 이 아는 것</h3>
+        <ul>
+          <li>누가 요청했는지 — 개발자별 <b>가상 키</b>(키 이름 · 별칭)</li>
+          <li>그 키로 쓸 수 있는 모델, 분당 요청 수 · 예산 한도, 사용량 기록</li>
+          <li>이 한도는 <b>LiteLLM 에서만</b> 적용됩니다</li>
+        </ul>
+      </div>
+      <div class="card warn">
+        <h3>GitHub Copilot 이 아는 것</h3>
+        <ul>
+          <li>브리지가 로그인한 <b>Copilot 계정 1개</b>의 요청</li>
+          <li>개발자 이름 · 가상 키 · 사내 부서는 전달되지 않습니다</li>
+          <li>라이선스 · 조직 정책 · 속도 제한 · 사용량 집계도 그 계정 1개 기준입니다</li>
+        </ul>
+      </div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>항목</th><th>정해지는 곳</th><th>개발자별로 적용되나</th><th>근거</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">요청자 식별</th><td>LiteLLM 가상 키</td><td><span class="pill ok">적용</span> LiteLLM 안에서만</td><td><span class="pill ok">직접 확인</span> 키별 모델 제한 · 한도</td></tr>
+          <tr><th scope="row">사용할 수 있는 모델</th><td>LiteLLM 키의 <code>Models</code></td><td><span class="pill ok">적용</span></td><td><span class="pill ok">직접 확인</span> 허용되지 않은 별칭은 403 <code>key_model_access_denied</code></td></tr>
+          <tr><th scope="row">분당 요청 · 예산 한도</th><td>LiteLLM 키</td><td><span class="pill ok">RPM 적용</span> LiteLLM 안에서만</td><td><span class="pill ok">직접 확인</span> RPM 한도 초과 시 429 · <code>retry-after: 60</code>. 예산 · TPM 은 <a href="https://docs.litellm.ai/docs/proxy/virtual_keys">공식 문서</a>이며, 점 표기 모델은 기록 비용이 0 이라 <b>예산이 작동하지 않을 수 있습니다</b>(<a href="#ops">운영 3</a>)</td></tr>
+          <tr><th scope="row">사용량 기록</th><td>LiteLLM 사용량 로그</td><td><span class="pill warn">부분</span> 금액은 LiteLLM 가격표 기준</td><td><span class="pill ok">직접 확인</span> Deployed Models 의 <i>Costs</i> 열은 LiteLLM 자체 가격표의 단가를 보여 줍니다(시험 LiteLLM 은 번들 가격표 사용. 예: <code>claude-sonnet-5</code> 입력 $2 · 출력 $10, 백만 토큰당). 점 표기 <code>claude-sonnet-5.5</code> · <code>claude-haiku-5.5</code> 는 가격표에 없어 비어 있었고 그 호출의 기록 비용은 0 이었습니다. 어느 쪽이든 Copilot 과금과 다릅니다. 가격표에 있는 이름의 비용 집계는 시험하지 않았습니다 <span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row">Copilot 라이선스 · 좌석</th><td>GitHub (브리지 계정)</td><td><span class="pill bad">미적용</span> 계정 1개</td><td><a href="https://docs.github.com/en/billing/concepts/product-billing/github-copilot-licenses">공식 문서</a> 인용 → <a href="#confirm">확인 필요</a></td></tr>
+          <tr><th scope="row">조직 정책<small>콘텐츠 제외 · 모델 활성화 · 공개 코드 필터</small></th><td>GitHub (브리지 계정의 플랜 · 소속 조직)</td><td><span class="pill bad">미적용</span> 계정 1개의 정책이 전원에게</td><td><a href="https://docs.github.com/en/copilot/reference/ai-models/supported-models">공식 문서</a> → <a href="#confirm">확인 필요</a></td></tr>
+          <tr><th scope="row">사용량 · 비용 귀속</th><td>GitHub 청구(AI 크레딧)</td><td><span class="pill bad">미적용</span> 계정 1개로 집계</td><td><a href="https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing">공식 문서</a> → <a href="#confirm">확인 필요</a></td></tr>
+          <tr><th scope="row">속도 · 쿼터 제한</th><td>GitHub (브리지 계정)</td><td><span class="pill bad">미적용</span> 모두가 공유</td><td>브리지는 Copilot 의 rate_limit · quota 오류를 429 로, 5xx 를 529 로 바꿔 전달합니다(<a href="{{src-url}}/src/upstream-errors.mjs#L19">소스</a>). 429 변환은 시험용 오류 주입으로 확인했고(<span class="pill ok">직접 확인</span>), 5xx → 529 는 소스로만 확인했습니다. 실제 Copilot 한도에 닿아 본 시험은 하지 않았습니다 <span class="pill bad">미검증</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout bad"><b class="t">그래서 알아 두어야 할 것</b>
+      <ul>
+        <li><b>한 명이 많이 쓰면 모두가 느려지거나 막힙니다.</b> 브리지의 Copilot 한도를 모두가 나눠 씁니다. LiteLLM 의 개발자별 한도는 이를 <b>줄여 줄 뿐</b>, GitHub 쪽 한도를 개발자별로 나누지 않습니다.</li>
+        <li><b>GitHub 쪽 감사 기록으로 “누가 썼는지”를 알 수 없습니다.</b> 추적은 LiteLLM 의 키 별칭 · 사용량 로그에 의존합니다. 키 별칭을 사번 같은 안정적인 값으로 정해 두세요.</li>
+        <li><b>계정이 정지 · 제한 · 만료되면 전원이 동시에 멈춥니다.</b> 이 구성을 쓰기로 한다면(<a href="#confirm">약관 확인 전에는 가정</a>) 이 계정은 사람의 개인 계정이 아니라 전용 계정으로 두고, 소유자와 연락 체계를 정해 두세요.</li>
+        <li>개발자별 GitHub 로그인이나 사용자별 Copilot 토큰 전달은 <b>이 가이드의 목표가 아닙니다.</b> 그것이 필요하다면 SDK 의 사용자별 토큰 방식을 쓰도록 브리지를 새로 설계해야 합니다(<a href="https://github.com/microsoft/copilot-sdk/blob/v2.0.0/docs/setup/multi-tenancy.md">SDK 문서</a>).</li>
+      </ul></div>
+
+    <h3 id="confirm">GitHub · Anthropic 에 확인할 항목 — 확인 전에는 허용된다고 단정하지 않습니다</h3>
+    <p>아래는 공식 문서의 문장을 <b>그대로 옮긴 것</b>과 그에 대한 <b>질문</b>입니다. 이 가이드는 법률 자문이 아니며 허용 여부를 판단하지 않습니다. <b>서면 답변을 받기 전에는 소수의 시험 사용자로 범위를 제한</b>하고, 답변을 변경 관리 기록에 남기기를 권합니다.</p>
+    <div class="cards two">
+      <div class="card">
+        <h3>GitHub 에 확인</h3>
+        <blockquote class="quote">“Your login may only be used by one person — i.e., a single login may not be shared by multiple people.”<cite>GitHub 이용 약관 (2026-04-27 시행) · <a href="https://docs.github.com/en/site-policy/github-terms/github-terms-of-service">링크</a></cite></blockquote>
+        <blockquote class="quote">“Multiple users may direct the actions of a machine account, but the owner of the Account is ultimately responsible for the machine's actions.”<cite>같은 문서, machine account 항목</cite></blockquote>
+        <blockquote class="quote">“Copilot licenses are required for each user who uses Copilot.”<cite>GitHub Copilot licenses · <a href="https://docs.github.com/en/billing/concepts/product-billing/github-copilot-licenses">링크</a></cite></blockquote>
+        <blockquote class="quote">“You will not reproduce, duplicate, copy, sell, resell or exploit any portion of the Service, use of the Service, or access to the Service without our express written permission.”<cite>GitHub 허용 사용 정책 · <a href="https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies">링크</a></cite></blockquote>
+        <blockquote class="quote">“Avoid sharing one service token across users unless your product intentionally uses service-account semantics.”<cite>Copilot SDK v2.0.0, multi-tenancy · <a href="https://github.com/microsoft/copilot-sdk/blob/v2.0.0/docs/setup/multi-tenancy.md">링크</a></cite></blockquote>
+        <ol class="steps">
+          <li>전용 계정(machine account 등) 1개로 개발자 약 500명의 요청을 대신 처리하는 구성이 위 조항들에 부합합니까? 어떤 계정 유형이 공식 지원됩니까?</li>
+          <li>필요한 Copilot 라이선스는 몇 개이며, 어느 플랜 · 조직에 둡니까? 조직 정책(콘텐츠 제외, 모델 활성화, 공개 코드 일치 필터)은 이 계정 1개에 어떻게 적용됩니까?</li>
+          <li>사용량 · 비용(AI 크레딧)은 어느 계정 · 조직에 청구됩니까? 속도 · 쿼터 한도를 올릴 수 있습니까? 1M 컨텍스트(<code>long_context</code>) 요금은 다릅니까?</li>
+          <li>서버(무인) 환경에서 지원하는 토큰 종류 · 수명 · 갱신 방법은? 개인 계정 소유 <code>github_pat_</code> 를 서비스에 쓰는 것이 허용됩니까?</li>
+          <li>프롬프트 · 응답의 보존 · 학습 사용 여부, 그리고 Copilot SDK 를 서버에서 쓰는 구성에 대한 지원 범위와 변경 통지 방식은?</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>Anthropic 에 확인</h3>
+        <blockquote class="quote">“Customers may not pay for, resell, or intermediate Claude usage on their end users' behalf. Each end user must authenticate with their own Anthropic API key, Claude subscription plan credentials, or 3P inference provider credential (Amazon Bedrock, Google Cloud's Agent Platform, Microsoft Foundry).”<cite>Claude Code, Legal and compliance · <a href="https://code.claude.com/docs/en/legal-and-compliance">링크</a></cite></blockquote>
+        <blockquote class="quote">“This does not restrict how customers provision and manage their own API keys or third-party inference provider credentials — for example, configuring an API key in a development environment, secrets manager, or machine image for use by the customer's own authorized users — provided the resulting usage is billed to the key owner under their agreement with Anthropic (or the applicable provider) and is not resold or intermediated as described above.”<cite>같은 문서</cite></blockquote>
+        <blockquote class="quote">“For questions about permitted authentication methods for your use case, please contact sales.”<cite>같은 문서</cite></blockquote>
+        <ol class="steps">
+          <li>위 문장이 “자사 개발자가 쓰는 사내 게이트웨이 + 중앙 자격” 구성에도 적용됩니까, 아니면 제품 제공 맥락에만 적용됩니까?</li>
+          <li>GitHub Copilot 이 제공하는 Claude 모델은 위의 “3P inference provider credential”에 해당합니까? 해당하지 않는다면 Claude Code 를 이 경로로 쓰는 것은 허용됩니까?</li>
+          <li>이 구성에서 Anthropic 의 사용 정책 · 상업 약관(<a href="https://www.anthropic.com/legal/aup">Usage Policy</a> · <a href="https://www.anthropic.com/legal/commercial-terms">Commercial Terms</a>)은 누구에게 어떻게 적용됩니까? 지원과 데이터 처리의 책임 주체는 누구입니까?</li>
+        </ol>
+        <p><small>Claude Code 문서의 게이트웨이 안내는 “각 개발자의 자격이 게이트웨이에서 식별된다”는 구성을 전제로 쓰여 있습니다(<a href="https://code.claude.com/docs/en/llm-gateway-rollout">rollout</a>). GitHub Copilot 은 위 문서가 나열한 3P 제공자 목록에 없습니다. 이 사실이 허용 여부를 뜻하지는 않으므로 반드시 질문으로 확인하세요.</small></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="scope-code">
+    <h2>코드 · 설정 변경 범위 — 되는 것과 추가 구현이 필요한 것</h2>
+    <p class="goal">브리지는 Gemini 4 실습용으로 만들어졌습니다. 소스를 읽고 Claude 모델로 실제 호출해 보며 <b>현재 구현으로 되는 것</b>과 <b>추가 구현이 필요한 것</b>을 나눴습니다. 이 가이드는 브리지 소스를 <b>수정하지 않았으며</b>, 참고 패치는 임시 복사본에서만 시험했습니다.</p>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>항목</th><th>현재 구현 (Claude 로 쓸 때)</th><th>판정</th><th>조치</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Copilot 모델 ID 로 호출</th><td>카탈로그의 ID 와 같으면 그대로 사용하고, 대시 표기(<code>claude-haiku-5-5</code>)는 점 표기로 바꿉니다 (<a href="{{src-url}}/src/model-map.mjs#L108">model-map.mjs:108</a>)</td><td><span class="pill ok">현재 가능</span><br><span class="pill ok">직접 확인</span></td><td>LiteLLM 의 <b>LiteLLM Model Name</b> 에 카탈로그 ID 를 정확히 입력합니다</td></tr>
+          <tr><th scope="row">카탈로그에 없는 Claude ID</th><td>날짜가 붙은 ID(<code>claude-haiku-5-5-20260101</code>)나 다른 버전(<code>claude-opus-4-5</code>)도 <code>opus · sonnet · haiku</code> 라는 단어만 있으면 <b>조용히 Gemini 4 로 대체</b>하고 HTTP 200 으로 답합니다 (<a href="{{src-url}}/src/model-map.mjs#L16">FAMILY_MODELS</a>, <a href="{{src-url}}/src/model-map.mjs#L131">대체 코드</a>)</td><td><span class="pill bad">추가 구현</span><br><span class="pill ok">직접 확인</span></td><td><a href="#appendix-patch">부록 A</a> 패치(<code>GHCP_FAMILY_FALLBACK=off</code>)를 시험 환경에서 확인하거나, 패치 없이 <a href="#s9">STEP 9</a> 의 <b>서빙 모델 점검</b>을 운영 절차에 넣습니다</td></tr>
+          <tr><th scope="row">컨텍스트 창</th><td>긴 컨텍스트(<code>long_context</code>) 티어를 <b>Gemini 에만</b> 요청합니다 (<a href="{{src-url}}/src/model-map.mjs#L222">sdkContextOptionsFor</a>). Claude 는 기본 티어로 동작해 Sonnet 은 <b>200,000</b>, Haiku 5.5 는 872,000 토큰이 한도입니다 (카탈로그는 1,000,000)</td><td><span class="pill warn">동작은 함</span><br><span class="pill bad">추가 구현</span><br><span class="pill ok">직접 확인</span></td><td><a href="#models">Claude Code 압축 한도</a>를 200,000 에 맞추거나, 부록 A 패치로 Sonnet 5.5 · Sonnet 5 의 한도 값을 936,000 으로 올립니다(임시 복사본에서 <b>한도 값만</b> 확인했고 200k 를 넘는 요청은 시험하지 않았습니다 <span class="pill bad">미검증</span>)</td></tr>
+          <tr><th scope="row">추론 강도(effort)</th><td>Claude Code 가 보내는 <code>output_config.effort</code> 를 런타임에 전달합니다 (<a href="{{src-url}}/src/anthropic.mjs#L27">anthropic.mjs:27</a>). Sonnet 5.5 에서 <code>xhigh</code> · <code>max</code> 적용, Haiku 4.5 는 무시됩니다. <code>thinking</code> 필드는 무시됩니다 (<a href="{{src-url}}/src/request-policy.mjs#L77">request-policy.mjs:77</a>)</td><td><span class="pill ok">현재 가능</span><br><span class="pill ok">직접 확인</span></td><td>변경 없음</td></tr>
+          <tr><th scope="row">LiteLLM → 브리지 인증</th><td><code>x-api-key</code> 또는 <code>Authorization: Bearer</code> 로 <code>BRIDGE_API_KEY</code> 와 비교합니다. 키가 없으면 기동하지 않습니다 (<a href="{{src-url}}/src/server.mjs#L186">server.mjs:186</a>, <a href="{{src-url}}/src/server.mjs#L105">:105</a>)</td><td><span class="pill ok">현재 가능</span><br><span class="pill ok">직접 확인</span></td><td>LiteLLM 모델 등록 시 같은 값 입력(<a href="#s6">STEP 6</a>)</td></tr>
+          <tr><th scope="row">세션 구분</th><td><code>x-claude-code-session-id</code> · <code>x-claude-code-agent-id</code> 로 상태를 나눕니다. 헤더가 없으면 한 익명 세션으로 묶여 <b>직렬 처리</b>되고, 대화가 번갈아 오면 매번 이력을 다시 만듭니다 (<a href="{{src-url}}/src/session-manager.mjs#L162">session-manager.mjs:162</a>)</td><td><span class="pill warn">설정으로 해결</span><br><span class="pill ok">직접 확인</span></td><td>LiteLLM 의 <b>헤더 전달</b>을 켭니다(<a href="#s7">STEP 7</a>)</td></tr>
+          <tr><th scope="row">모델 목록(<code>/v1/models</code>)</th><td>기본은 Gemini 4 만 나열하고, <code>?all=true</code> 는 계정의 전체 ID 를 나열합니다 (<a href="{{src-url}}/src/server.mjs#L330">server.mjs:330</a>)</td><td><span class="pill mute">영향 없음</span><br><span class="pill ok">직접 확인</span></td><td>LiteLLM 에 모델을 직접 등록하므로 필요 없습니다. 카탈로그 ID 확인에는 <code>?all=true</code> 를 씁니다</td></tr>
+          <tr><th scope="row">기본 모델 <code>GHCP_MODEL</code></th><td>기본값이 <code>gemini-4-hydrogen</code> 입니다 (<a href="{{src-url}}/src/server.mjs#L59">server.mjs:59</a>)</td><td><span class="pill warn">설정으로 해결</span></td><td>환경 파일에서 Claude ID 로 지정합니다. <code>/health</code> 의 <code>preferredModel</code> 로 확인합니다</td></tr>
+          <tr><th scope="row">세션 파일 보존 · 삭제</th><td>대화 이력이 갈라지면 해당 세션 파일을 지우고, 유휴 30분(<code>STATE_IDLE_TTL_MS</code>) 뒤 메모리에서만 내리며 이어 쓸 수 있는 파일은 남깁니다 (<a href="{{src-url}}/src/session-manager.mjs#L1659">session-manager.mjs:1659</a>). 오래된 파일을 주기적으로 지우는 코드는 찾지 못했습니다</td><td><span class="pill bad">추가 구현</span></td><td>보존 기간 정책과 정리 절차를 운영에서 정합니다(<a href="#security">보안 · 데이터</a>)</td></tr>
+          <tr><th scope="row">Copilot 인증 갱신</th><td>환경 변수 토큰 · 저장된 로그인을 런타임이 읽습니다. 1시간짜리 설치 토큰(<code>ghs_</code>)을 갱신하는 기능(<code>tokenProvider</code>)은 브리지에 없습니다</td><td><span class="pill warn">일부</span></td><td><a href="#s2">STEP 2</a> 의 표를 따릅니다</td></tr>
+          <tr><th scope="row">로그 · 모니터링</th><td>JSON 한 줄씩 stderr 로 내보냅니다. 프롬프트 · 응답 내용은 넣지 않는다고 소스에 적혀 있고 로그에서도 찾지 못했습니다 (<a href="{{src-url}}/src/server.mjs#L115">server.mjs:115</a>). 메트릭 엔드포인트는 없습니다</td><td><span class="pill warn">일부</span></td><td>로그 수집 · 헬스체크로 보완합니다(<a href="#ops">운영</a>)</td></tr>
+          <tr><th scope="row">패키징 · 서비스 등록</th><td>systemd 유닛 · Dockerfile · 리버스 프록시 설정이 저장소에 없습니다</td><td><span class="pill bad">추가 구현</span></td><td>이 가이드의 예시를 씁니다. Linux 에서 실행해 보지 못했습니다 <span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row">적용되지 않는 요청 필드</th><td><code>temperature · top_p · max_tokens · stop_sequences</code> 는 SDK 가 노출하지 않아 적용되지 않고 <code>/health</code> 의 <code>capabilities</code> 에 표시됩니다</td><td><span class="pill mute">알아 둘 점</span><br><span class="pill ok">직접 확인</span></td><td>출력 길이는 모델 한도를 따릅니다</td></tr>
+          <tr><th scope="row">Gemini 전용 도구</th><td><code>bin/claude-gemini*</code> · <code>gemini-litellm</code> · <code>gemini-doctor</code> · <code>examples/litellm-gemini.yaml</code> 은 노트북 실습용입니다</td><td><span class="pill mute">사용 안 함</span></td><td>이 구성에서는 <code>node src/server.mjs</code> 만 서비스로 실행합니다</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout warn"><b class="t">운영 투입 전에 정할 것 (우선순위)</b>
+      <ol>
+        <li><b>조용한 Gemini 대체 차단</b> — 패치를 시험하고 반영하거나(<a href="#appendix-patch">부록 A</a>), 서빙 모델 점검(<a href="#s9">STEP 9</a>)을 정기 점검 · 알림에 넣습니다.</li>
+        <li><b>세션 파일 보존 정책</b> — 프롬프트 · 응답이 평문으로 남습니다. 보존 기간과 삭제 절차, 접근 권한을 정합니다.</li>
+        <li><b>컨텍스트 한도</b> — 200,000 으로 운영할지, 패치로 올릴지, 그에 따른 요금 영향을 GitHub 에 확인합니다.</li>
+      </ol></div>
+  </section>
+
+  <section id="models">
+    <h2>Claude 모델 ID · 별칭 · 컨텍스트 · 추론 설정</h2>
+    <p class="goal">LiteLLM 에서 개발자에게 보이는 이름(<b>별칭</b>)과 브리지에 실제로 보내는 이름(<b>Copilot 모델 ID</b>)을 나눠 정합니다. 아래 값은 <b>작성자 계정에서 {{verify-date}} 에 확인한 것</b>이며 계정 · 플랜 · 정책에 따라 다릅니다. 고객 계정의 목록을 먼저 확인하세요.</p>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>Copilot 모델 ID<br><small>LiteLLM Model Name</small></th><th>카탈로그<br>컨텍스트</th><th>카탈로그<br>최대 입력</th><th>카탈로그<br>최대 출력</th><th>effort</th><th>현재 브리지<br>입력 한도</th><th>현재 브리지<br>출력 한도</th><th>부록 A 패치 후<br>입력 한도</th><th>예시 별칭<br><small>Public Model Name</small></th></tr></thead>
+        <tbody>{{catalog:rows}}</tbody>
+      </table>
+    </div>
+    <p><small>“카탈로그”는 SDK 의 <code>models.list</code> 가 알려 주는 계정의 모델 정보(한도 포함)이고(브리지의 <code>/v1/models?all=true</code> 는 ID 만 돌려줍니다), “현재 브리지”는 <b>런타임이 실제로 기록한 값</b>입니다(기본 티어: 브리지 로그 <code>bridge.context_budget</code> 의 <code>tokenLimit</code>, 세션 이벤트 <code>usage</code> 의 <code>maxPromptTokens</code> · <code>maxOutputTokens</code>). 둘은 다릅니다 — 예를 들어 Sonnet 5.5 의 최대 출력은 카탈로그 128,000 이지만 런타임은 64,000, Haiku 4.5 는 64,000 대 8,192 입니다. 한도를 정할 때는 런타임 값을 기준으로 하세요. Opus · Fable 계열은 작성자 계정에 없어 <b>호출해 보지 못했습니다</b> <span class="pill bad">미검증</span>. 공식 모델 목록은 <a href="https://docs.github.com/en/copilot/reference/ai-models/supported-models">Supported AI models in GitHub Copilot</a> 입니다. <code>claude-haiku-4.5</code> 는 2026-12-14 퇴역이 공지되어 쓰지 않습니다.</small></p>
+
+    <h3>내 계정에서 쓸 수 있는 ID 확인</h3>
+    <div class="code"><span class="label">VM 터미널 — 브리지 키를 화면에 찍지 않고 변수에만 담습니다</span><pre><code>BRIDGE_KEY=$(sudo sed -n 's/^BRIDGE_API_KEY=//p' /etc/copilot-bridge/bridge.env)
+curl -s -H "x-api-key: $BRIDGE_KEY" "http://127.0.0.1:4142/v1/models?all=true" | grep -o '"id":"claude-[^"]*"'
+unset BRIDGE_KEY</code></pre></div>
+    <p>나온 ID 만 LiteLLM 의 <b>LiteLLM Model Name</b> 에 씁니다. 이 확인은 브리지를 먼저 설치한 뒤(<a href="#s4">STEP 4</a>)에 할 수 있습니다.</p>
+
+    <h3>별칭 정하기</h3>
+    <ul class="plain">
+      <li>예시 별칭은 <code>ghcp-claude-sonnet-5.5</code> 처럼 <b>Copilot ID 앞에 <code>ghcp-</code></b> 를 붙인 형식입니다. 기존 모델 이름과 겹치지 않고, 이름에 <code>claude</code> 가 들어 있어 문서가 말하는 게이트웨이 모델 검색의 이름 조건(<code>claude</code> 또는 <code>anthropic</code> 포함)도 만족합니다(검색 기능 자체는 시험하지 않았습니다). 이 별칭으로 Claude Code 가 정상 동작하는 것은 확인했습니다 <span class="pill ok">직접 확인</span>.</li>
+      <li>LiteLLM 은 별칭이 아니라 <b>LiteLLM Model Name</b> 으로 자체 가격표를 찾습니다. v{{litellm-version}} 의 Deployed Models 에서 <code>claude-sonnet-5</code> 는 단가(입력 $2 · 출력 $10)가 보였지만 점 표기 <code>claude-sonnet-5.5</code> · <code>claude-haiku-5.5</code> 는 비어 있었고, 이 모델들을 호출한 사용 기록(약 290건)의 비용은 모두 0 이었습니다 <span class="pill ok">직접 확인</span>. 시험 LiteLLM 은 번들 가격표만 썼고 기본값에서는 시작할 때 원격 가격표를 받으므로 고객 환경에서는 <i>Costs</i> 열을 직접 확인하세요(작성일에 확인한 원격 가격표에도 점 표기 이름은 없었습니다). 그래서 LiteLLM 의 비용 화면은 Copilot 과금과 무관합니다. 정산에 쓰지 말고 호출 수 · 토큰 수를 보는 용도로 쓰세요. 가격표에 있는 이름의 비용 집계와, 단가를 직접 지정하는 Custom Pricing 은 시험하지 않았습니다 <span class="pill bad">미검증</span>. Cost Tracking 의 <code>Block Unpriced Models</code> 는 켜지 마세요(가격표에 없는 모델이 막힐 수 있습니다).</li>
+      <li>Claude Code 의 역할(메인 · Sonnet · Opus · Haiku · 서브에이전트)별로 어떤 별칭을 쓸지는 <a href="#s8">STEP 8</a> 에서 정합니다. 이 계정에 Opus 가 없으면 Opus 역할도 Sonnet 별칭에 매핑합니다.</li>
+    </ul>
+
+    <h3>컨텍스트 창 — Claude Code 와 브리지가 서로 다르게 알고 있습니다</h3>
+    <div class="callout warn"><b class="t">직접 확인한 불일치</b>
+      <p>Claude Code 는 모르는 모델 이름을 만나면 창이 크다고 가정합니다(토큰 사용량이 <code>13k / 400k</code> 처럼 400k 를 기준으로 표시됩니다). 그런데 현재 브리지에서 Sonnet 계열은 <b>200,000 토큰</b>에서 막힙니다. 그대로 두면 200k 를 넘기는 긴 대화에서 한도 오류가 날 수 있습니다.</p></div>
+    <ul class="plain">
+      <li>공식 문서: 게이트웨이가 200K 에서 거절하면 <code>CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000</code> 을 Claude Code 를 시작하는 환경에 설정하라고 안내합니다 (<a href="https://code.claude.com/docs/en/model-config#set-the-auto-compact-window">model-config</a>, <a href="https://code.claude.com/docs/en/llm-gateway-connect">llm-gateway-connect</a>). 이 값은 STEP 8 의 설정 예시에 들어 있고, 설정한 채 동작하는 것을 확인했습니다 <span class="pill ok">직접 확인</span>. 200k 를 넘기는 요청 자체는 시험하지 않았습니다 <span class="pill bad">미검증</span>.</li>
+      <li>패치로 Sonnet 5.5 · Sonnet 5 의 한도 값을 936,000 으로 올리면 이 값도 함께 올립니다(한도 값만 확인한 상태입니다). 그러나 긴 컨텍스트 티어의 <b>요금 · 한도</b>가 다른지는 GitHub 에 확인할 항목입니다(<a href="#confirm">위 질문 3</a>).</li>
+      <li>Claude Code 는 게이트웨이가 낮춘 한도를 스스로 알 수 없다고 문서에 적혀 있습니다 (<a href="https://code.claude.com/docs/en/model-config">model-config</a>).</li>
+    </ul>
+
+    <h3>추론 강도(effort)</h3>
+    <ul class="plain">
+      <li>Claude Code 는 <code>/effort</code>, 환경 변수 <code>CLAUDE_CODE_EFFORT_LEVEL</code>, 설정의 <code>effortLevel</code> 로 강도를 정하고, 요청의 <code>output_config.effort</code> 로 보냅니다 (<a href="https://code.claude.com/docs/en/model-config#adjust-effort-level">model-config</a>).</li>
+      <li>LiteLLM 은 이 값을 <b>모델 메타데이터 없이도</b> 그대로 브리지에 넘깁니다 <span class="pill ok">직접 확인</span> (1.113.0, <code>anthropic</code> provider 와 <code>claude-*</code> 이름). 브리지는 모델이 지원하는 강도만 적용하고, <code>thinking</code> 필드는 무시합니다.</li>
+      <li>Sonnet 5.5 에서 <code>xhigh</code> · <code>max</code> 가 런타임에 적용되고 Haiku 4.5 는 무시되는 것을 확인했습니다 <span class="pill ok">직접 확인</span> (<code>BRIDGE_VERIFY_OBSERVE=1</code> 의 <code>bridge.verify_model_state</code>). <b>높은 강도는 느리고 더 많은 한도를 씁니다.</b> 기본값은 보수적으로 두세요.</li>
+    </ul>
+
+    <h3 id="served">실제로 어떤 모델이 답했는지 확인하는 방법</h3>
+    <div class="callout bad"><b class="t">LiteLLM 응답의 <code>model</code> 은 증거가 아닙니다</b>
+      <p>LiteLLM 은 응답의 <code>model</code> 을 <b>요청한 별칭으로 바꿔</b> 돌려줍니다. 브리지가 몰래 Gemini 로 대체해도 Claude Code 에는 별칭이 그대로 보입니다 <span class="pill ok">직접 확인</span>. <b>브리지 로그</b>만이 실제 모델을 알려 줍니다.</p></div>
+    <p>브리지는 요청마다 <code>bridge.turn_completed</code> 를 기록합니다 (<a href="{{src-url}}/src/server.mjs#L461">server.mjs:461</a>). 세 값이 모두 같아야 정상입니다.</p>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>필드</th><th>뜻</th><th>정상</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>requestedModel</code></th><td>브리지가 받은 모델 이름 = LiteLLM 의 <b>LiteLLM Model Name</b></td><td><code>claude-sonnet-5.5</code></td></tr>
+          <tr><th scope="row"><code>model</code></th><td>브리지가 Copilot 에 요청한 모델 ID</td><td><code>requestedModel</code> 과 같음</td></tr>
+          <tr><th scope="row"><code>servedModels</code></th><td>런타임이 실제로 처리한 모델 목록</td><td><code>[model]</code> 한 개</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="code"><span class="label">VM 터미널 — 최근 요청의 서빙 모델 집계</span><pre><code>sudo journalctl -u copilot-bridge -o cat --since "1 hour ago" | grep '"event":"bridge.turn_completed"' | grep -o '"requestedModel":"[^"]*","model":"[^"]*","servedModels":\[[^]]*\]' | sort | uniq -c</code></pre></div>
+    <div class="code"><span class="label">VM 터미널 — 어긋난 요청만 찾기(출력이 있으면 조사)</span><pre><code>sudo journalctl -u copilot-bridge -o cat --since "1 hour ago" | python3 -c '
+import sys, json
+for line in sys.stdin:
+    try:
+        event = json.loads(line)
+    except ValueError:
+        continue
+    if event.get("event") == "bridge.turn_completed" and (event.get("requestedModel") != event.get("model") or event.get("servedModels") != [event.get("model")]):
+        print(line.strip())'</code></pre></div>
+    <p><small>이 두 명령은 임시 복사본의 브리지 로그(파일)로 시험했습니다. 정상 요청만 있으면 출력이 없고, <code>claude-opus-4-5</code> → <code>gemini-4-neon</code> 같은 대체는 그대로 걸러졌습니다 <span class="pill ok">직접 확인</span>. <code>journalctl</code> 로 읽는 부분은 Linux 에서 실행하지 못했습니다 <span class="pill bad">미검증</span>.</small></p>
+  </section>
+
+  <section id="prep">
+    <h2>사전 준비</h2>
+    <p class="goal">설치 전에 준비물과 현재 상태를 확인합니다. 이 절의 명령은 <b>읽기 전용</b>이거나 <b>새 파일을 만드는 복사</b>뿐이며, 기존 서비스를 바꾸지 않습니다.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>준비물</th><th>확인할 것</th><th>비고</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">VM (기존 LiteLLM VM)</th><td>sudo 권한, 디스크 여유 1 GB 이상, 메모리 여유</td><td><code>npm ci --omit=dev</code> 설치 크기는 macOS 에서 약 204 MB 였습니다. 실행 중 메모리는 짧은 응답 20개 동시 세션 시험에서 브리지 87 MiB + 런타임 150 MiB 였습니다(<a href="#capacity">참고용</a>)</td></tr>
+          <tr><th scope="row">Node.js</th><td><code>node --version</code> 이 <code>^20.19.0 || &gt;=22.12.0</code></td><td><a href="{{src-url}}/package.json">package.json 의 engines</a>. 검증은 Node {{node-version}}. 사내 표준 패키지 저장소로 설치합니다 <span class="pill bad">미검증</span> (Linux)</td></tr>
+          <tr><th scope="row">외부 접속</th><td>VM → GitHub Copilot 서비스, VM → npm 레지스트리(또는 사내 미러), VM → 소스 저장소</td><td>방화벽 허용 목록은 GitHub 의 <a href="https://docs.github.com/en/copilot/reference/copilot-allowlist-reference">Copilot allowlist reference</a> 를 따릅니다. 목록이 바뀔 수 있어 이 가이드에 옮겨 적지 않았습니다</td></tr>
+          <tr><th scope="row">Copilot 서비스 계정</th><td><a href="#confirm">확인 항목</a>의 답, 이 계정에서 Claude 모델이 켜져 있는지</td><td>모델 활성화는 계정의 플랜 · 조직 정책을 따릅니다(<a href="https://docs.github.com/en/copilot/reference/ai-models/supported-models">공식 문서</a>)</td></tr>
+          <tr><th scope="row">LiteLLM</th><td>관리자 로그인, 버전, DB 사용 여부, TLS 종단, 설정 파일 위치</td><td>UI 로 모델을 저장하려면 PostgreSQL 과 <code>STORE_MODEL_IN_DB=True</code> 가 필요합니다(<a href="https://docs.litellm.ai/docs/proxy/model_management">공식 문서</a>). 이미 UI 로 모델을 관리 중이면 충족됩니다</td></tr>
+          <tr><th scope="row">개발자 PC</th><td>Claude Code 설치 방법, 사내 CA · 프록시, 설정 배포 수단(MDM · 설정 관리 도구)</td><td><code>allowedProviders</code> 는 Claude Code v2.1.285 이상이 필요합니다(<a href="https://code.claude.com/docs/en/llm-gateway">공식 문서</a>)</td></tr>
+          <tr><th scope="row">변경 관리</th><td>변경 승인, 점검 시간, 롤백 담당자, 비상 연락처</td><td><a href="#change">변경 관리 · 롤백</a> 참고</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout warn"><b class="t">LiteLLM 버전을 먼저 확인하세요</b>
+      <ul>
+        <li>UI 왼쪽 위의 배지(예: <code>v{{litellm-version}}</code>)나 배포한 이미지 · 패키지 버전을 기록합니다. 이 가이드의 화면과 동작은 <b>{{litellm-version}}</b> 에서 확인했고, 이 날짜 PyPI 의 최신은 {{litellm-latest}} 였습니다. 다른 버전의 UI 문구는 다를 수 있습니다 <span class="pill bad">미검증</span>.</li>
+        <li>LiteLLM 은 공급망 사고가 공지된 적이 있습니다: PyPI <b>1.82.7 · 1.82.8</b>(2026-03-24), 그리고 PyPI 와 컨테이너 태그(<code>v1.107.0</code> · <code>latest</code> · <code>main-latest</code> · <code>main-stable</code>)의 <b>1.107.0</b>(2026-10-21). 해당 버전이나 그 기간의 이미지를 쓰고 있지 않은지 공식 공지로 확인하세요: <a href="https://docs.litellm.ai/blog/security-update-march-2026">2026-03 공지</a> · <a href="https://docs.litellm.ai/blog/security-incident-oct-21-2026">2026-10 공지</a>.</li>
+        <li><b>LiteLLM 업그레이드는 이 가이드의 범위가 아닙니다.</b> 업그레이드가 필요하면 고객의 변경 절차로 따로 진행하세요.</li>
+      </ul></div>
+  </section>
+
+  <section id="backup">
+    <h2>백업 · 현재 설정 확인 (읽기 전용)</h2>
+    <p class="goal">바꾸기 전에 지금 상태를 보존하고 기록합니다. UI 로 만든 모델 · 키 · 설정은 <b>DB 에 저장</b>되므로 설정 파일만 백업해서는 롤백에 부족합니다.</p>
+    <div class="code"><span class="label">VM 터미널 1 — 실행 방식 확인 (읽기 전용)</span><pre><code>systemctl list-units --type=service --no-pager | grep -i litellm     <span class="c"># systemd 로 실행한다면</span>
+docker ps                                                            <span class="c"># Docker 로 실행한다면: 컨테이너 이름 · 이미지 · 포트</span></code></pre></div>
+    <div class="code"><span class="label">VM 터미널 2 — 설정 파일 복사 백업 (원본은 그대로, 같은 이름이 있으면 덮어쓰지 않음)</span><pre><code>sudo cp -p -n <span class="fill">&lt;LiteLLM 설정 파일 경로&gt;</span> <span class="fill">&lt;LiteLLM 설정 파일 경로&gt;</span>.bak-$(date +%Y%m%d-%H%M)
+sudo cp -p -n <span class="fill">&lt;Compose 파일 또는 환경 파일 경로&gt;</span> <span class="fill">&lt;Compose 파일 또는 환경 파일 경로&gt;</span>.bak-$(date +%Y%m%d-%H%M)     <span class="c"># 있는 경우만</span></code></pre></div>
+    <div class="code"><span class="label">VM 터미널 3 — DB 백업 (PostgreSQL 표준 도구, 이 가이드에서 실행하지 않음)</span><pre><code>umask 077
+pg_dump -Fc -h <span class="fill">&lt;DB 호스트&gt;</span> -U <span class="fill">&lt;DB 사용자&gt;</span> -f litellm-before-$(date +%Y%m%d-%H%M).dump <span class="fill">&lt;DB 이름&gt;</span></code></pre></div>
+    <div class="code"><span class="label">관리 PC 또는 VM — 현재 모델 목록 기록 (마스터 키는 화면에 보이지 않게 입력)</span><pre><code>printf 'LiteLLM 마스터 키: '; stty -echo; IFS= read -r LITELLM_MASTER_KEY; stty echo; echo
+(umask 077; printf 'Authorization: Bearer %s\n' "$LITELLM_MASTER_KEY" | curl -s -H @- https://<span class="fill">&lt;LiteLLM 주소&gt;</span>/model/info -o litellm-models-before-$(date +%Y%m%d-%H%M).json)
+unset LITELLM_MASTER_KEY</code></pre></div>
+    <ul class="plain">
+      <li>백업 파일은 접근 권한을 제한하고 보관 위치를 기록하세요. DB 덤프에는 가상 키 해시 · 암호화된 모델 자격 · <b>방식 A 로 등록한 모델의 헤더 값(평문)</b>이 들어 있습니다 <span class="pill ok">직접 확인</span> (<a href="#s6">STEP 6</a>).</li>
+      <li><code>/model/info</code> 는 키를 가려서 돌려줍니다(<a href="https://docs.litellm.ai/docs/proxy/model_management">공식 문서</a>, <code>extra_headers</code> 값도 가려지는 것을 확인했습니다 <span class="pill ok">직접 확인</span>). 그래도 파일 권한은 제한하세요.</li>
+      <li><b>UI 에서 기록할 것</b>: 왼쪽 위의 버전 배지, <i>Model Management → Deployed Models</i> 화면(스크린샷), <i>SETTINGS → Settings → Admin Settings</i> 의 <i>UI Settings</i> 탭에 있는 <code>Forward client headers to LLM API</code> 현재 값 — STEP 7 에서 바꿀 값이라 롤백 때 필요합니다.</li>
+      <li>설정 파일에 정의된 기존 모델은 UI 의 Deployed Models 에 <code>Defined in config</code> 로 보이며 <b>일시 중지 · 삭제 스위치가 비활성</b>입니다 <span class="pill ok">직접 확인</span>. 이 가이드는 기존 모델을 수정하지 않습니다.</li>
+    </ul>
+  </section>
+
+  <section id="s1">
+    <h2><span class="step-no">STEP 1</span> 브리지 소스 받기 · 설치</h2>
+    <p class="goal">브리지(<code>node src/server.mjs</code>)를 전용 계정으로 설치합니다. 소스는 <b>검토한 커밋으로 고정</b>하고 <code>npm ci</code> 로 잠금 파일 그대로 설치합니다. 검증한 커밋은 <a href="{{src-url}}/src/server.mjs"><code>{{source-commit}}</code></a> 입니다.</p>
+    <div class="callout tip"><b class="t">이 단계의 검증 수준</b>
+      <p><code>npm ci --omit=dev</code> 로 브리지만 설치해 기동하는 것은 macOS 에서 확인했습니다 <span class="pill ok">직접 확인</span>. 아래 계정 · 디렉터리 · 권한 명령은 Ubuntu 예시이며 Linux 에서 실행하지 못했습니다 <span class="pill bad">미검증</span>. 시험 VM 에서 먼저 실행하세요.</p></div>
+    <div class="code"><span class="label">VM 터미널 — 전용 계정과 디렉터리 (새로 만드는 것이라 기존 계정 · 폴더에 영향 없음)</span><pre><code>node --version                                                       <span class="c"># 20.19 이상 또는 22.12 이상이어야 합니다</span>
+sudo useradd --system --create-home --home-dir /var/lib/copilot-bridge --shell /usr/sbin/nologin copilot-bridge
+sudo install -d -o copilot-bridge -g copilot-bridge -m 0755 /opt/copilot-bridge
+sudo install -d -o copilot-bridge -g copilot-bridge -m 0700 /var/lib/copilot-bridge/copilot-home</code></pre></div>
+    <div class="code"><span class="label">VM 터미널 — 소스 고정 · 설치 (서비스 계정으로 실행)</span><pre><code>sudo -u copilot-bridge -H git clone {{repo-url}} /opt/copilot-bridge/app
+sudo -u copilot-bridge -H git -C /opt/copilot-bridge/app checkout --detach {{source-commit-full}}
+sudo -u copilot-bridge -H sh -c 'cd /opt/copilot-bridge/app &amp;&amp; npm ci --omit=dev'</code></pre></div>
+    <ul class="plain">
+      <li>외부 저장소를 직접 받을 수 없거나 검토 후 쓰고 싶다면, <b>검토한 커밋을 사내 Git 으로 미러링</b>하고 위 주소를 바꾸세요. 커밋이 다르면 <a href="#s4">STEP 4</a> 를 반드시 다시 하세요. 이 가이드의 <a href="#appendix-patch">부록 A 패치</a>는 이 커밋의 <code>src/model-map.mjs</code> 기준입니다.</li>
+      <li><code>npm install</code> 이 아니라 <b><code>npm ci</code></b> 를 씁니다(잠금 파일과 다르면 실패하며 파일을 바꾸지 않습니다: <a href="https://docs.npmjs.com/cli/v10/commands/npm-ci">공식 문서</a>). <code>--omit=dev</code> 로 개발용 패키지(테스트 도구)는 받지 않습니다.</li>
+      <li>Linux 에서는 플랫폼 런타임(<code>@microsoft/copilot-sdk-linux-x64</code> 등)이 잠금 파일의 선택 의존성으로 함께 설치됩니다(<a href="{{src-url}}/package-lock.json">package-lock.json</a>). 설치 스크립트가 있는 패키지는 <code>koffi</code> 한 가지입니다. Alpine(musl)은 <code>linuxmusl</code> 패키지가 쓰입니다 <span class="pill bad">미검증</span>.</li>
+      <li>이후 소스 변경은 <code>git pull</code> 이 아니라 <b>검토한 새 커밋을 지정해 checkout</b> 하고 STEP 4 를 다시 합니다. 코드 디렉터리를 root 소유 읽기 전용으로 바꾸는 것은 선택 사항입니다(<code>sudo chown -R root:root /opt/copilot-bridge/app</code> — 이 경우 이후 업데이트는 root 로 합니다).</li>
+    </ul>
+  </section>
+
+  <section id="s2">
+    <h2><span class="step-no">STEP 2</span> Copilot 인증 방식 정하기 · 토큰 준비</h2>
+    <p class="goal">브리지가 GitHub Copilot 에 로그인하는 방법을 정합니다. 이 인증은 <b>VM 에서만</b> 하며 개발자 PC 에는 GitHub 로그인이 없습니다. 무인 서버에서 쓸 수 있는 방식을 Copilot SDK {{sdk-version}} · Copilot CLI 공식 문서와 대조해 아래 표로 정리했습니다.</p>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>방식</th><th>공식 문서</th><th>이 가이드의 시험</th><th>무인 서버 적합성 · 주의</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">① 환경 변수 토큰<br><code>COPILOT_GITHUB_TOKEN</code></th><td><span class="pill tip">공식 문서</span> “Recommended for CI/CD pipelines, containers, and non-interactive environments” (<a href="https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli">CLI 인증</a>), SDK 우선순위 <code>COPILOT_GITHUB_TOKEN</code> → <code>GH_TOKEN</code> → <code>GITHUB_TOKEN</code> (<a href="https://github.com/microsoft/copilot-sdk/blob/v2.0.0/docs/auth/authenticate.md">SDK 인증</a>)</td><td><span class="pill ok">직접 확인</span> 변수 3종 모두 동작, <b>시험한 토큰은 OAuth(<code>gho_</code>) 1종뿐</b></td><td><b>이 가이드의 기본 선택.</b> 토큰은 환경 파일에만 둡니다. 수명은 토큰을 만들 때의 계정 · 조직 설정에 따릅니다(공식 문서)</td></tr>
+          <tr><th scope="row">② 저장된 로그인<br><code>copilot login</code></th><td><span class="pill tip">공식 문서</span> 헤드리스 Linux 에서 키링이 없으면 CLI 가 평문 <code>~/.copilot/config.json</code> 저장을 제안하고, 원격 환경은 device code 가 기본</td><td><span class="pill ok">직접 확인</span> macOS 키체인 로그인이 <code>authType: user</code> 로 인식됨. <b>Linux VM 에서의 저장 위치 · <code>COPILOT_HOME</code> 영향은 확인하지 못함</b> <span class="pill bad">미검증</span></td><td>대화형 로그인이 서버에서 한 번 필요하고, 토큰이 평문 파일에 남을 수 있습니다. Copilot CLI 를 따로 설치해야 합니다</td></tr>
+          <tr><th scope="row">③ 서버 간 설치 토큰<br><code>ghs_</code></th><td><span class="pill tip">공식 문서</span> 1시간 만료, 갱신용 <code>tokenProvider</code> 필요, 조직 귀속 · 과금 (<a href="https://github.com/microsoft/copilot-sdk/blob/v2.0.0/docs/auth/server-to-server-tokens.md">SDK</a>)</td><td>시험하지 않음 <span class="pill bad">미검증</span></td><td><b>브리지는 토큰 갱신 기능이 없어 쓸 수 없습니다.</b></td></tr>
+          <tr><th scope="row">④ 사용자별 토큰<br>(다중 사용자 모드)</th><td><span class="pill tip">공식 문서</span> <a href="https://github.com/microsoft/copilot-sdk/blob/v2.0.0/docs/setup/multi-tenancy.md">multi-tenancy</a></td><td>해당 없음</td><td>이 가이드의 목표(개발자별 GitHub 인증 없음)가 아닙니다</td></tr>
+          <tr><th scope="row">⑤ <code>gh auth</code> 대체 경로</th><td><span class="pill tip">공식 문서</span> 가장 낮은 우선순위로 자동 사용될 수 있음</td><td>시험하지 않음</td><td><b>서비스 계정의 HOME 에 <code>gh</code> 로그인을 두지 마세요.</b> 의도하지 않은 개인 자격이 쓰일 수 있습니다</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>토큰 종류</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>토큰</th><th>공식 문서의 지원 여부</th><th>이 가이드의 시험</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>gho_</code> OAuth 사용자 토큰</th><td>지원</td><td><span class="pill ok">직접 확인</span> 환경 변수로 동작</td></tr>
+          <tr><th scope="row"><code>github_pat_</code> 세분화된 PAT</th><td>지원 — <b>조직이 아닌 개인 계정 소유</b>여야 하고 <b>Copilot Requests</b> 계정 권한 필요</td><td><span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row"><code>ghu_</code> GitHub App 사용자 토큰</th><td>지원 (환경 변수)</td><td><span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row"><code>ghp_</code> 클래식 PAT</th><td><b>미지원</b></td><td>사용하지 않음</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout bad"><b class="t">환경 변수는 하나만 설정하세요 — 직접 확인한 함정</b>
+      <ul>
+        <li>우선순위가 높은 변수의 토큰이 <b>유효하지 않으면 오류 없이 건너뛰고</b> 다음 변수의 유효한 토큰으로 인증됩니다. 의도하지 않은 계정으로 조용히 바뀔 수 있으므로 <code>COPILOT_GITHUB_TOKEN</code> 하나만 두고 <code>GH_TOKEN</code> · <code>GITHUB_TOKEN</code> 은 서비스 환경에 없는지 확인하세요.</li>
+        <li>유효한 토큰이 하나도 없으면 브리지는 시작 직후 <code>Request models.list failed … Not authenticated</code> 로 종료합니다.</li>
+        <li>환경 변수는 저장된 로그인보다 <b>우선</b>합니다(공식 문서: “An environment variable silently overrides a stored OAuth token”).</li>
+      </ul></div>
+    <h3>준비할 것</h3>
+    <ol class="steps">
+      <li><a href="#confirm">확인 항목</a>에 대한 GitHub 의 답을 받습니다. 서비스 전용 GitHub 계정을 만들고 Copilot 이용 권한을 부여하는 절차는 GitHub 관리자의 영역이라 이 가이드에서 다루지 않습니다.</li>
+      <li>그 계정으로 토큰을 만듭니다(예: <code>github_pat_</code>, Copilot Requests 권한). <b>토큰의 만료일을 달력 · 티켓에 등록</b>하세요. 만료되면 전원이 동시에 멈춥니다.</li>
+      <li>토큰은 채팅 · 메일 · 티켓에 붙여 넣지 말고, 다음 단계의 입력 프롬프트로만 넣습니다.</li>
+    </ol>
+    <div class="callout warn"><b class="t">확인하지 못한 것</b>
+      <p>장시간(수일~수주) 무인 운영에서 토큰이 유지되는지, 만료 · 취소 시 정확한 증상은 <b>관찰하지 못했습니다</b>. 소스상으로는 런타임의 인증 오류가 브리지에서 5xx · 4xx 로 바뀌어 전달될 것으로 <b>추정</b>될 뿐입니다. 운영 전 시험 환경에서 토큰을 일부러 폐기해 증상과 알림이 동작하는지 확인하세요.</p></div>
+  </section>
+
+  <section id="s3">
+    <h2><span class="step-no">STEP 3</span> 환경 파일 · 서비스 등록 · 첫 기동</h2>
+    <p class="goal">설정을 <b>root 만 읽는 환경 파일</b>에 두고 systemd 서비스로 실행합니다. 서비스 이름 <code>copilot-bridge</code> 는 새로 만드는 것이라 기존 서비스에 영향이 없습니다. 아래 명령은 이미 같은 이름의 파일이 있으면 <b>멈추도록</b> 되어 있습니다.</p>
+    <div class="code"><span class="label">VM 터미널 1 — 환경 파일 만들기 (브리지 키를 무작위로 생성해 파일에만 기록, 화면에 출력하지 않음)</span><pre><code>sudo test ! -e /etc/copilot-bridge/bridge.env \
+  &amp;&amp; sudo install -d -m 0750 /etc/copilot-bridge \
+  &amp;&amp; sudo install -m 0600 /dev/null /etc/copilot-bridge/bridge.env \
+  &amp;&amp; printf 'BRIDGE_API_KEY=%s\n' "$(openssl rand -hex 32)" | sudo tee -a /etc/copilot-bridge/bridge.env &gt; /dev/null</code></pre></div>
+    <div class="code"><span class="label">VM 터미널 2 — 나머지 설정 (비밀이 아닌 값)</span><pre><code>sudo tee -a /etc/copilot-bridge/bridge.env &gt; /dev/null &lt;&lt;'EOF'
+HOST=127.0.0.1
+PORT=4142
+GHCP_MODEL=claude-sonnet-5.5
+COPILOT_HOME=/var/lib/copilot-bridge/copilot-home
+LOG_LEVEL=error
+EOF</code></pre></div>
+    <div class="code"><span class="label">VM 터미널 3 — 서비스 계정 토큰 입력 (입력은 화면에 보이지 않고 명령 기록에도 남지 않습니다)</span><pre><code>printf 'Copilot 서비스 계정 토큰: '; stty -echo; IFS= read -r T; stty echo; echo
+printf 'COPILOT_GITHUB_TOKEN=%s\n' "$T" | sudo tee -a /etc/copilot-bridge/bridge.env &gt; /dev/null; unset T</code></pre></div>
+    <p><small>이 입력 방식(<code>stty -echo</code> + <code>read -r</code>)은 bash · zsh · sh 에서 같게 동작합니다(작성자 환경에서 세 쉘 모두 확인 <span class="pill ok">직접 확인</span>). bash 전용 <code>read -s -p</code> 는 zsh 에서 변수가 빈 값이 되어 쓰지 않았습니다. 입력 중 Ctrl-C 로 멈췄다면 화면에 입력이 보이지 않을 수 있으니 <code>stty echo</code> 를 실행하세요.</small></p>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>환경 변수</th><th>값</th><th>뜻 · 출처</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>BRIDGE_API_KEY</code></th><td>무작위 값(자동 생성)</td><td><b>필수</b>, 없으면 기동하지 않습니다 (<a href="{{src-url}}/src/server.mjs#L105">server.mjs:105</a>). LiteLLM 이 이 값을 <code>x-api-key</code> 로 보냅니다. <b>복사해서 쓸 고정값이 아닙니다.</b></td></tr>
+          <tr><th scope="row"><code>HOST</code> · <code>PORT</code></th><td><code>127.0.0.1</code> · <code>4142</code></td><td>기본값과 같습니다. 루프백이 아니면 <code>ALLOW_NON_LOOPBACK=1</code> 없이는 기동하지 않습니다 (<a href="{{src-url}}/src/server.mjs#L96">server.mjs:96</a>). 컨테이너 연결은 <a href="#s5">STEP 5</a></td></tr>
+          <tr><th scope="row"><code>GHCP_MODEL</code></th><td><code>claude-sonnet-5.5</code></td><td>기본값은 <code>gemini-4-hydrogen</code> 입니다. Claude 로 바꿔 두면 <code>/health</code> 의 <code>preferredModel</code> 에 보입니다 (<a href="{{src-url}}/src/server.mjs#L59">server.mjs:59</a>). 계정에 없는 ID 이면 STEP 4 의 확인에서 드러납니다</td></tr>
+          <tr><th scope="row"><code>COPILOT_HOME</code></th><td><code>/var/lib/copilot-bridge/copilot-home</code></td><td>Copilot 런타임의 설정 · <b>세션 파일</b> 위치. 전용 디렉터리를 쓰면 다른 사용자의 설정이 섞이지 않습니다</td></tr>
+          <tr><th scope="row"><code>LOG_LEVEL</code></th><td><code>error</code></td><td>런타임 로그 수준(기본값). 브리지의 JSON 진단 로그는 이 값과 관계없이 stderr 로 나옵니다 (<a href="{{src-url}}/src/server.mjs#L115">server.mjs:115</a>)</td></tr>
+          <tr><th scope="row"><code>COPILOT_GITHUB_TOKEN</code></th><td>서비스 계정 토큰(직접 입력)</td><td><a href="#s2">STEP 2</a>. 다른 인증 변수는 두지 않습니다</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><small>그 밖의 조정 값(<code>MAX_STATES</code> 기본 64, <code>STATE_IDLE_TTL_MS</code> 기본 30분, <code>TURN_IDLE_TIMEOUT_MS</code> 기본 5분, <code>TURN_MAX_DURATION_MS</code> 기본 30분, <code>MAX_BODY_BYTES</code> 등)은 <a href="{{src-url}}/src/server.mjs#L55">server.mjs:55–95</a> 에 있습니다. 기본값으로 시작하고 <a href="#capacity">부하 시험</a> 결과로 정하세요. <code>BRIDGE_ALLOW_UNAUTHENTICATED</code> 는 <b>절대 설정하지 마세요</b>(인증 없이 열립니다).</small></p>
+    <div class="code"><span class="label">VM 터미널 4 — 인증 확인: 서비스와 같은 환경 · 같은 계정으로 실행 (토큰은 출력되지 않습니다)</span><pre><code>sudo bash -c 'set -a; . /etc/copilot-bridge/bridge.env; set +a; cd /opt/copilot-bridge/app &amp;&amp; exec runuser -u copilot-bridge -- env HOME=/var/lib/copilot-bridge node <span class="fill">&lt;auth-check.mjs 저장 경로&gt;</span>'</code></pre></div>
+    <p><code>auth-check.mjs</code> 는 <a href="#appendix-auth">부록 D</a> 의 코드입니다. <code>sudo install -d /opt/copilot-bridge/tools</code> 로 폴더를 만든 뒤 <code>/opt/copilot-bridge/tools/auth-check.mjs</code> 로 저장하세요(root 소유). 위 명령은 서비스와 같은 환경 변수 · 같은 계정 · 같은 작업 디렉터리로 실행합니다. 정상이면 <code>{"isAuthenticated":true,"authType":"env","login":"…","host":"https://github.com"}</code> 와 Claude 모델 ID 목록이 나옵니다. <b>login 이 의도한 서비스 계정인지 눈으로 확인하세요.</b> 인증되지 않으면 종료 코드 1 로 끝납니다 <span class="pill ok">직접 확인</span> (macOS, 같은 스크립트).</p>
+    <div class="code"><span class="label">VM 터미널 5 — systemd 유닛 (이미 있으면 만들지 않음)</span><pre><code>sudo test ! -e /etc/systemd/system/copilot-bridge.service &amp;&amp; sudo tee /etc/systemd/system/copilot-bridge.service &gt; /dev/null &lt;&lt;'EOF'
+[Unit]
+Description=Copilot SDK bridge (Anthropic Messages API for LiteLLM)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=copilot-bridge
+Group=copilot-bridge
+WorkingDirectory=/opt/copilot-bridge/app
+EnvironmentFile=/etc/copilot-bridge/bridge.env
+ExecStart=<span class="fill">&lt;node 절대 경로, 예: /usr/bin/node&gt;</span> src/server.mjs
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+EOF</code></pre></div>
+    <ul class="plain">
+      <li><code>ExecStart</code> 는 절대 경로여야 합니다. <code>command -v node</code> 로 확인하세요. 인증이 틀려 브리지가 시작 직후 종료하면 <code>RestartSec=10</code> · <code>StartLimitBurst=5</code>(300초 안) 때문에 5번 시도 후 <b>실패 상태로 멈춥니다</b>(계속 두드리지 않음: <a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html">systemd.unit</a> · <a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html">systemd.service</a>).</li>
+      <li><b><code>Restart=always</code> 인 이유</b>: 브리지는 종료 신호(SIGTERM)를 받으면 정리한 뒤 <b>종료 코드 0 으로 정상 종료</b>합니다(<a href="{{src-url}}/src/server.mjs#L540">server.mjs:540</a>, 작성자 환경에서 확인 <span class="pill ok">직접 확인</span>). <code>Restart=on-failure</code> 는 정상 종료(코드 0)를 되살리지 않으므로, 누군가 <code>kill</code> 로 프로세스를 종료하면 서비스가 그대로 내려가 있게 됩니다. <code>Restart=always</code> 는 이를 되살립니다. <code>systemctl stop</code> 으로 직접 멈춘 경우에는 어느 설정이든 다시 시작하지 않습니다. 실제 systemd 에서의 재시작 동작은 Linux VM 에서 실행해 보지 않았습니다 <span class="pill bad">미검증</span>.</li>
+      <li>샌드박스 옵션(<code>ProtectSystem=strict</code> · <code>ReadWritePaths=/var/lib/copilot-bridge</code> · <code>ProtectHome=true</code> · <code>MemoryMax=</code> 등)은 <b>하나씩 추가하고 STEP 4 를 다시</b> 하세요. 런타임 자식 프로세스와 함께 시험하지 못했습니다 <span class="pill bad">미검증</span>.</li>
+    </ul>
+    <div class="code"><span class="label">VM 터미널 6 — 새 서비스만 켜기</span><pre><code>sudo systemctl daemon-reload
+sudo systemctl enable --now copilot-bridge
+sudo systemctl status copilot-bridge --no-pager
+sudo journalctl -u copilot-bridge -o cat -n 20</code></pre></div>
+    <div class="callout ok"><b class="t">정상이라면</b>
+      <ul>
+        <li><code>Active: active (running)</code> 이고 로그에 <code>{"event":"bridge.started","address":"http://127.0.0.1:4142","preferredModel":"claude-sonnet-5.5","models":…}</code> 한 줄이 있습니다.</li>
+        <li><code>daemon-reload</code> 는 유닛 정의를 다시 읽을 뿐 실행 중인 서비스를 재시작하지 않습니다. <code>enable --now</code> 는 <b>새 서비스 <code>copilot-bridge</code> 만</b> 시작합니다. LiteLLM 은 건드리지 않습니다.</li>
+        <li>종료하고 <code>failed</code> 로 남았다면 <code>journalctl</code> 의 마지막 줄을 보세요(<a href="#trouble">장애 해결</a>).</li>
+      </ul></div>
+  </section>
+
+  <section id="s4">
+    <h2><span class="step-no">STEP 4</span> 브리지 단독 점검 — LiteLLM 없이</h2>
+    <p class="goal">LiteLLM 을 건드리기 전에 브리지 하나만으로 <b>인증 · 모델 ID · 응답 · 스트리밍 · 포트 노출</b>을 확인합니다. 여기서 막히면 LiteLLM 쪽을 의심할 필요가 없습니다.</p>
+    <div class="code"><span class="label">VM 터미널 — 브리지 키를 변수에만 담아 사용 (화면에 출력하지 않음)</span><pre><code>BRIDGE_KEY=$(sudo sed -n 's/^BRIDGE_API_KEY=//p' /etc/copilot-bridge/bridge.env)
+
+curl -s http://127.0.0.1:4142/health                                              <span class="c"># 1) 키 없이 응답</span>
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4142/v1/models          <span class="c"># 2) 키 없이 모델 목록 → 401</span>
+curl -s -H "x-api-key: $BRIDGE_KEY" "http://127.0.0.1:4142/v1/models?all=true" | grep -o '"id":"claude-[^"]*"'   <span class="c"># 3) 이 계정의 Claude ID</span></code></pre></div>
+    <p><small>이 VM 에 다른 사용자도 로그인한다면 <code>curl -H "x-api-key: $BRIDGE_KEY"</code> 의 인자가 실행 중 <code>ps</code> 에 보입니다. 그럴 때는 <code>printf 'x-api-key: %s\n' "$BRIDGE_KEY" | curl -H @- …</code> 로 바꾸세요(<a href="#security">보안 · 데이터</a>).</small></p>
+    <div class="code"><span class="label">VM 터미널 — 메시지 1건 (모델은 3)에서 확인한 ID 로 바꿉니다)</span><pre><code>curl -s http://127.0.0.1:4142/v1/messages \
+  -H "x-api-key: $BRIDGE_KEY" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
+  -d '{"model":"claude-haiku-5.5","max_tokens":64,"messages":[{"role":"user","content":"Reply with exactly one word: OK"}]}'</code></pre></div>
+    <div class="code"><span class="label">VM 터미널 — 스트리밍 (-N: 도착하는 대로 출력)</span><pre><code>curl -sN http://127.0.0.1:4142/v1/messages \
+  -H "x-api-key: $BRIDGE_KEY" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
+  -d '{"model":"claude-haiku-5.5","max_tokens":200,"stream":true,"messages":[{"role":"user","content":"Write two sentences about the sea."}]}'</code></pre></div>
+    <div class="code"><span class="label">VM 터미널 — 포트 노출 확인</span><pre><code>sudo ss -ltnp | grep ':4142'                      <span class="c"># 127.0.0.1:4142 만 보여야 합니다</span>
+curl -m 3 http://<span class="fill">&lt;VM 주소&gt;</span>:4142/health          <span class="c"># 다른 PC 에서 실행: 연결되면 안 됩니다</span>
+unset BRIDGE_KEY</code></pre></div>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>#</th><th>기대 결과</th><th>다르면</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1</th><td><code>"ok":true</code> 와 <code>"preferredModel":"claude-sonnet-5.5"</code> (<code>GHCP_MODEL</code>), <code>"modelCount"</code> 는 계정의 모델 수. <code>capabilities.ignoredRequestFields</code> 에 <code>thinking</code> 등이 보입니다</td><td>응답이 없으면 서비스 상태 · 로그(<a href="#trouble">장애 해결</a>)</td></tr>
+          <tr><th scope="row">2</th><td><code>401</code> (본문 <code>authentication_error</code>)</td><td>200 이면 인증이 꺼져 있는 것입니다. <code>BRIDGE_ALLOW_UNAUTHENTICATED</code> 가 설정되지 않았는지 확인하고 즉시 중단하세요</td></tr>
+          <tr><th scope="row">3</th><td>작성자 계정에서는 <code>claude-sonnet-5.5</code> · <code>claude-sonnet-5</code> · <code>claude-haiku-5.5</code> · <code>claude-haiku-4.5</code></td><td>목록이 비어 있으면 계정의 Claude 모델 정책을 확인하세요(<a href="#confirm">확인 항목</a>)</td></tr>
+          <tr><th scope="row">메시지</th><td>HTTP 200, 본문 <code>"model":"claude-haiku-5.5"</code>, 내용 <code>OK</code>, <code>"stop_reason":"end_turn"</code></td><td>400 <code>invalid_request_error</code> 는 모델 ID 오류(응답이 계정의 사용 가능한 ID 를 나열합니다). 401 은 키 불일치</td></tr>
+          <tr><th scope="row">스트리밍</th><td><code>event: message_start</code> → 여러 개의 <code>content_block_delta</code> → <code>message_stop</code>. 델타가 시간에 걸쳐 나뉘어 도착합니다(참고: LiteLLM 경유로 Haiku 5.5 에 약 150단어 답변을 요청했을 때 첫 이벤트 1.2초, 델타 91개가 3.1초까지 나뉘어 도착하고 3.2초에 종료. <code>curl</code> 3회: 첫 바이트 1.2~1.7초, 전체 3.3~3.4초)</td><td>모든 델타가 마지막에 한꺼번에 오면 중간에 버퍼링하는 장비가 있는 것입니다(LiteLLM 경유 후 <a href="#s9">STEP 9</a> 에서 같은 방법으로 다시 확인)</td></tr>
+          <tr><th scope="row">포트</th><td><code>ss</code> 에 <code>127.0.0.1:4142</code> 만 나오고, 다른 PC 에서 접속은 실패</td><td><code>0.0.0.0</code> · <code>[::]</code> 로 보이면 <code>HOST</code>/<code>ALLOW_NON_LOOPBACK</code> 설정을 되돌리세요</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>서빙 모델 점검과 알려진 위험 재현</h3>
+    <p>메시지 호출 뒤 <a href="#served">위의 서빙 모델 명령</a>으로 <code>requestedModel</code> · <code>model</code> · <code>servedModels</code> 가 같은지 확인하세요. 그리고 <b>위험을 직접 한 번 확인</b>해 두면 운영 절차의 필요성이 분명해집니다.</p>
+    <div class="code"><span class="label">VM 터미널 — 알 수 없는 이름 두 가지로 동작 비교 (Copilot 호출은 1건만 발생합니다: <code>foo-bar</code> 는 호출 전에 거절됩니다)</span><pre><code>BRIDGE_KEY=$(sudo sed -n 's/^BRIDGE_API_KEY=//p' /etc/copilot-bridge/bridge.env)
+for m in foo-bar claude-opus-4-5; do
+  echo "== $m"
+  curl -s -w '\nHTTP %{http_code}\n' http://127.0.0.1:4142/v1/messages \
+    -H "x-api-key: $BRIDGE_KEY" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
+    -d "{\"model\":\"$m\",\"max_tokens\":32,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}" | cut -c1-200
+done
+unset BRIDGE_KEY</code></pre></div>
+    <div class="callout bad"><b class="t">패치하지 않은 브리지의 결과 <span class="pill ok">직접 확인</span></b>
+      <ul>
+        <li><code>foo-bar</code> → <b>HTTP 400</b>, 사용 가능한 ID 를 나열합니다(정상). 브리지가 캐시한 모델 목록과 비교해 <b>Copilot 을 호출하기 전에</b> 거절합니다.</li>
+        <li><code>claude-opus-4-5</code> → <b>HTTP 200</b>, 응답의 <code>model</code> 이 <code>gemini-4-neon</code>. 계정에 없는 Claude 이름이 <b>조용히 Gemini 로 대체</b>됩니다. 날짜가 붙은 <code>claude-haiku-5-5-20260101</code> 도 <code>gemini-4-hydrogen</code> 으로 200 이 돌아옵니다.</li>
+        <li>부록 A 패치를 적용하고 <code>GHCP_FAMILY_FALLBACK=off</code> 를 켠 임시 복사본에서는 두 경우 모두 400 이었습니다. 이 패치는 저장소에 반영되지 않았습니다.</li>
+      </ul></div>
+  </section>
+
+  <section id="s5">
+    <h2><span class="step-no">STEP 5</span> LiteLLM 에서 브리지로 가는 길 — 호스트 프로세스인지 컨테이너인지</h2>
+    <p class="goal">같은 VM 에 있어도 <code>127.0.0.1</code> 이 가리키는 곳은 <b>실행 방식에 따라 다릅니다.</b> 컨테이너 안의 <code>127.0.0.1</code> 은 컨테이너 자신이라 호스트의 브리지에 닿지 않습니다. 어느 경우든 <b>브리지 포트를 VM 의 외부 인터페이스에 열지 않는</b> 방법만 적었습니다. 컨테이너 안의 <code>HOST=0.0.0.0</code> 은 호스트에 게시하지 않거나(③) 호스트의 <code>127.0.0.1</code> 로만 게시(④)할 때만 씁니다.</p>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>LiteLLM</th><th>브리지</th><th>LiteLLM 의 <code>Upstream API Base</code></th><th>브리지 쪽 설정 · 노출 범위</th><th>검증</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">① 호스트 프로세스</th><td>호스트 프로세스</td><td><code>http://127.0.0.1:4142</code></td><td>기본 설정 그대로(<code>HOST=127.0.0.1</code>). 같은 VM 안에서만 닿습니다 — <b>가장 단순하고 권장</b></td><td>macOS 에서 직접 확인. Linux 는 <span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row">② Docker 컨테이너</th><td>호스트 프로세스</td><td>컨테이너가 닿는 호스트 주소(아래)</td><td>브리지를 <b>Docker 네트워크의 게이트웨이 주소에만</b> 바인딩(<code>ALLOW_NON_LOOPBACK=1</code> 필요), 방화벽은 그 서브넷만 허용</td><td>macOS Colima 의 <code>host.docker.internal</code> 만 <a href="{{pages-url}}guide-litellm.html">기존 가이드</a>가 확인. Linux <span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row">③ Docker 컨테이너</th><td>Docker 컨테이너(같은 네트워크)</td><td><code>http://copilot-bridge:4142</code> (서비스 이름)</td><td>컨테이너 안에서 <code>HOST=0.0.0.0</code> + <code>ALLOW_NON_LOOPBACK=1</code>, <b>호스트에 포트를 게시하지 않음</b></td><td><span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row">④ 호스트 프로세스</th><td>Docker 컨테이너</td><td><code>http://127.0.0.1:4142</code></td><td>포트 게시를 <b>루프백에만</b>: <code>127.0.0.1:4142:4142</code></td><td><span class="pill bad">미검증</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout warn"><b class="t">어느 경우든 지킬 것</b>
+      <ul>
+        <li><b>컨테이너 포트 게시는 호스트 방화벽 규칙과 별개로 열릴 수 있습니다</b>(<a href="https://docs.docker.com/engine/network/packet-filtering-firewalls/">Docker 문서</a>). <code>ports: "4142:4142"</code> 처럼 주소 없이 게시하지 말고, 필요하면 <code>127.0.0.1:</code> 을 붙이세요.</li>
+        <li>브리지에 닿을 수 있는 쪽은 LiteLLM 하나여야 합니다. 닿더라도 브리지 키가 있어야 하지만, 키는 <b>두 번째 방어선</b>입니다.</li>
+        <li>LiteLLM 과 브리지를 <b>다른 VM 으로 나누는 것</b>은 이 가이드의 범위가 아닙니다(구간 TLS · 접근 제어를 따로 설계해야 합니다).</li>
+      </ul></div>
+
+    <h3>② LiteLLM 이 컨테이너, 브리지는 호스트 프로세스</h3>
+    <div class="code"><span class="label">VM 터미널 — LiteLLM 컨테이너가 쓰는 네트워크와 게이트웨이 주소 확인 (읽기 전용)</span><pre><code>docker ps --format 'table {{.Names}}\t{{.Networks}}'    <span class="c"># 컨테이너 이름과 연결된 네트워크</span>
+docker network inspect <span class="fill">&lt;LiteLLM 네트워크 이름&gt;</span> | grep -i -A1 gateway</code></pre></div>
+    <ol class="steps">
+      <li>알아낸 게이트웨이 주소(예시: <code>172.x.0.1</code>)를 브리지 환경 파일에서 <code>HOST=</code> 줄의 값으로 바꾸고 <code>ALLOW_NON_LOOPBACK=1</code> 줄을 추가합니다(편집기로 직접 수정. <b>이 파일은 새 서비스의 파일이라 기존 서비스에 영향이 없습니다</b>). 반영은 <b>브리지 서비스만</b> 점검 시간에 다시 시작합니다.</li>
+      <li>Docker 네트워크가 먼저 만들어진 뒤에 브리지가 시작되어야 합니다. 유닛의 <code>[Unit]</code> 에 <code>After=docker.service</code> · <code>Requires=docker.service</code> 를 추가하세요.</li>
+      <li>호스트 방화벽에서 4142 는 <b>그 Docker 서브넷의 접근만</b> 허용하고 나머지는 막습니다.</li>
+      <li>LiteLLM 의 <code>Upstream API Base</code> 는 <code>http://<span class="fill">&lt;게이트웨이 주소&gt;</span>:4142</code>. Docker Desktop · Colima 같은 개발용 환경은 <code>http://host.docker.internal:4142</code> 를 쓸 수 있습니다.</li>
+    </ol>
+    <div class="code"><span class="label">VM 터미널 — LiteLLM 컨테이너 안에서 닿는지 확인 (LiteLLM 이미지에는 Python 이 있습니다)</span><pre><code>docker exec <span class="fill">&lt;LiteLLM 컨테이너 이름&gt;</span> python3 -c "import urllib.request; print(urllib.request.urlopen('http://<span class="fill">&lt;게이트웨이 주소&gt;</span>:4142/health', timeout=3).status)"</code></pre></div>
+    <p><code>200</code> 이 나와야 합니다. 시간 초과 · 연결 거부이면 바인딩 주소 · 방화벽 · 네트워크 이름을 확인하세요. 이 단계 전체가 Linux 에서 실행되지 않았습니다 <span class="pill bad">미검증</span>.</p>
+
+    <h3>③ 둘 다 컨테이너 — 기존 Compose 파일은 수정하지 않습니다</h3>
+    <p>브리지를 <b>별도의 Compose 파일</b>로 만들고, LiteLLM 이 이미 쓰는 네트워크에 <code>external</code> 로 붙입니다. 브리지에는 <code>ports</code> 를 쓰지 않고 <code>expose</code> 만 씁니다. 저장소에 Dockerfile 이 없어 아래는 <b>예시</b>입니다 <span class="pill bad">미검증</span>.</p>
+    <div class="code"><span class="label">copilot-bridge/Dockerfile — 검토한 소스를 이 폴더에 준비한 뒤(예: git archive) 빌드</span><pre><code>FROM node:22-slim
+RUN install -d -o node -g node /app /home/node/copilot-home
+WORKDIR /app
+COPY --chown=node:node . /app
+USER node
+RUN npm ci --omit=dev
+ENV HOST=0.0.0.0 ALLOW_NON_LOOPBACK=1 PORT=4142 COPILOT_HOME=/home/node/copilot-home
+CMD ["node", "src/server.mjs"]</code></pre></div>
+    <div class="code"><span class="label">copilot-bridge/compose.yaml — 새 파일 (LiteLLM 의 Compose 파일은 그대로)</span><pre><code>services:
+  copilot-bridge:
+    build: .
+    restart: unless-stopped
+    env_file: /etc/copilot-bridge/bridge-container.env
+    expose: ["4142"]
+    volumes:
+      - copilot-home:/home/node/copilot-home
+    networks: [litellm]
+volumes:
+  copilot-home:
+networks:
+  litellm:
+    external: true
+    name: <span class="fill">&lt;LiteLLM Compose 의 네트워크 이름&gt;</span></code></pre></div>
+    <p><code>bridge-container.env</code> 에는 <code>BRIDGE_API_KEY</code> 와 <code>COPILOT_GITHUB_TOKEN</code> 두 줄만 넣고(<code>HOST</code> · <code>ALLOW_NON_LOOPBACK</code> 은 이미지가 정합니다), 권한은 STEP 3 처럼 root 전용으로 둡니다. LiteLLM 의 <code>Upstream API Base</code> 는 <code>http://copilot-bridge:4142</code> 입니다. 세션 파일이 들어 있는 볼륨은 <a href="#security">보안 · 데이터</a> 의 보존 정책 대상입니다.</p>
+
+    <h3>④ LiteLLM 은 호스트, 브리지는 컨테이너</h3>
+    <p>브리지 컨테이너에 <code>ports: ["127.0.0.1:4142:4142"]</code> 로 <b>루프백에만</b> 게시하고 ③ 의 환경 변수를 씁니다. LiteLLM 의 <code>Upstream API Base</code> 는 <code>http://127.0.0.1:4142</code> 입니다. 게시 주소를 빼면 모든 인터페이스에 열릴 수 있으니 반드시 확인하세요(STEP 4 의 <code>ss</code> 점검).</p>
+  </section>
+
+  <section id="s6">
+    <h2><span class="step-no">STEP 6</span> LiteLLM 관리 UI 에서 Claude 모델 등록</h2>
+    <p class="goal">관리자 로그인부터 모델 추가 · 저장 · 연결 확인 · 비활성화까지 화면 순서대로 설명합니다. <b>기존 모델은 건드리지 않고</b> 새 모델 3개를 더합니다. 화면 문구는 <b>LiteLLM UI v{{litellm-version}}</b> 의 영어 문구 그대로 적었고({{verify-date}} 직접 확인), 다른 버전은 확인하지 않았습니다 <span class="pill bad">미검증</span>. 메뉴 이름이 다르면 임의로 짐작하지 말고 <a href="https://docs.litellm.ai/docs/proxy/ui">공식 문서</a>로 확인하세요.</p>
+
+    <h3>이름과 값 — 무엇을 어디에 넣는가</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>구분</th><th>UI 의 위치 (v{{litellm-version}})</th><th>이 가이드의 값</th><th>누가 보나</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">모델 표시 이름(별칭)</th><td>Model Mappings 의 <b>Public Model Name</b></td><td><code>ghcp-claude-sonnet-5.5</code> 처럼 직접 정함</td><td>개발자 · Claude Code · LiteLLM 로그. 응답의 <code>model</code> 에도 이 이름이 돌아옴</td></tr>
+          <tr><th scope="row">실제 Copilot 모델 ID</th><td><b>LiteLLM Model Name(s)</b> → <code>Custom Model Name (Enter below)</code> 아래 입력칸</td><td><a href="#models">카탈로그의 ID</a> (예: <code>claude-sonnet-5.5</code>)</td><td>브리지 · Copilot (요청 본문의 <code>model</code>)</td></tr>
+          <tr><th scope="row">Provider</th><td><b>Provider</b></td><td><code>Anthropic</code></td><td>LiteLLM 이 요청 형식(Anthropic Messages API)을 정함</td></tr>
+          <tr><th scope="row">API base URL</th><td><b>Upstream API Base</b></td><td>STEP 5 의 주소. <code>http://127.0.0.1:4142</code> (끝에 <code>/v1</code> 을 붙이지 않음)</td><td>LiteLLM → 브리지</td></tr>
+          <tr><th scope="row">인증 헤더(브리지 키)</th><td>방식 B: <b>API Key</b> 필드<br>방식 A: Advanced Settings 의 <b>LiteLLM Params</b> 에 <code>extra_headers</code></td><td>STEP 3 에서 만든 <code>BRIDGE_API_KEY</code> 값(<b>직접 입력</b>)</td><td>LiteLLM → 브리지, <code>x-api-key</code> 로 전송</td></tr>
+          <tr><th scope="row">모델 메타데이터</th><td>Advanced Settings 의 <b>Model Info</b> (JSON)</td><td><b>필수 없음</b>(선택, 아래 표)</td><td>LiteLLM 내부(표시 · 비용 · 기능 표시)</td></tr>
+          <tr><th scope="row">세션 · 서브에이전트 헤더</th><td>모델 필드가 아님 → 왼쪽 메뉴 SETTINGS → Settings → Admin Settings → <b>UI Settings</b> 탭의 <b>Forward client headers to LLM API</b></td><td>켬 (<a href="#s7">STEP 7</a>)</td><td>브리지가 대화를 구분하는 데 사용</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout warn"><b class="t">키 4종을 헷갈리지 마세요 (<a href="#keys">위 표</a>)</b>
+      <p>이 화면의 <code>API Key</code> 에 넣는 것은 <b>브리지 키(<code>BRIDGE_API_KEY</code>)</b> 입니다. 개발자에게 나눠 주는 <b>LiteLLM 가상 키</b>도, <b>LiteLLM 마스터 키</b>도, Copilot 토큰도 아닙니다. 가상 키는 <a href="#s7">STEP 7</a> 의 <b>Virtual Keys</b> 에서 따로 만듭니다.</p></div>
+
+    <h3>UI 로 설정할 수 있는 것과 없는 것 (v{{litellm-version}})</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>항목</th><th>UI 로 가능?</th><th>근거</th><th>UI 로 안 되거나 확인하지 못한 부분의 대안</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">API base URL</th><td><span class="pill ok">가능</span> Add Model → Upstream API Base</td><td><span class="pill ok">직접 확인</span> UI 가 보낸 <code>/model/new</code> 에 <code>api_base</code> 포함. 공식 문서: 사용자 지정 base 에 <code>/v1/messages</code> 를 붙여 호출 (<a href="https://docs.litellm.ai/docs/providers/anthropic">Anthropic provider</a>)</td><td>—</td></tr>
+          <tr><th scope="row">브리지 인증 헤더</th><td><span class="pill ok">가능</span> API Key 필드(→ <code>x-api-key</code>) 또는 LiteLLM Params</td><td><span class="pill ok">직접 확인</span> 두 방식 모두 브리지 인증 통과 (아래 표)</td><td>—</td></tr>
+          <tr><th scope="row">세션 · 서브에이전트 헤더 전달</th><td><span class="pill warn">전역만 가능</span> UI Settings 토글</td><td><span class="pill ok">직접 확인</span> 토글 ON/OFF 에 따라 도착 여부가 바뀜. 공식 문서: <a href="https://docs.litellm.ai/docs/proxy/forward_client_headers">forward_client_headers</a></td><td><b>모델별로 한정</b>하려면 UI 가 아니라 <code>config.yaml</code> 의 <code>litellm_settings.model_group_settings.forward_client_headers_to_llm_api</code> (<span class="pill ok">직접 확인</span>). 관리 API <code>/config/update</code> 로 같은 키를 넣었을 때는 재시작 후에도 적용되지 않았습니다</td></tr>
+          <tr><th scope="row">모델 메타데이터</th><td><span class="pill ok">입력 가능</span> Model Info (JSON)</td><td><span class="pill ok">직접 확인</span> UI 가 보낸 요청 본문에 포함. <b>동작에 미치는 영향은 일부만</b> 확인(effort 전달에는 불필요). 항목 목록: <a href="https://docs.litellm.ai/docs/proxy/model_cost_map_fields">공식 문서</a></td><td>설정 파일의 <code>model_info</code>, 관리 API <code>PATCH /model/{id}/update</code> (<a href="https://docs.litellm.ai/docs/proxy/model_management">공식 문서</a>, 시험하지 않음 <span class="pill bad">미검증</span>)</td></tr>
+          <tr><th scope="row">모델 일시 중지 · 삭제</th><td><span class="pill ok">가능</span> Deployed Models 의 Actions</td><td><span class="pill ok">직접 확인</span></td><td>설정 파일에 정의된 모델은 UI 에서 중지 · 삭제할 수 없습니다</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>6-1. 관리자 로그인</h3>
+    <ol class="steps">
+      <li>브라우저에서 <code>https://<span class="fill">&lt;LiteLLM 주소&gt;</span>/ui</code> 를 엽니다.</li>
+      <li><b>Username</b> · <b>Password</b> 를 입력하고 <b>Login</b> 을 누릅니다. 사내 SSO 가 설정되어 있으면 <b>Login with SSO</b> 를 씁니다. 가능하면 <b>개인 관리자 계정</b>(또는 SSO 관리자)으로 들어가고, 공유 계정은 피하세요. SSO 는 5명까지 무료이며 그 이상은 Enterprise 기능입니다(<a href="https://docs.litellm.ai/docs/proxy/admin_ui_sso">공식 문서</a>).</li>
+      <li>왼쪽 위의 배지(<code>v{{litellm-version}}</code>)가 이 가이드의 기준 버전과 같은지 봅니다.</li>
+    </ol>
+    <figure class="shot small"><img src="{{img:login}}" alt="LiteLLM 관리자 로그인 화면. Login 제목, Username과 Password 입력칸, Login 버튼, Login with SSO 버튼이 보인다"><figcaption><b>그림 1</b> LiteLLM 로그인 화면(v{{litellm-version}}). 입력칸은 비어 있는 상태입니다.</figcaption></figure>
+    <div class="callout warn"><b class="t">“Environment-credential login is enabled” 배너가 보이면</b>
+      <p>환경 변수의 <code>UI_USERNAME</code>/<code>UI_PASSWORD</code>(또는 마스터 키)로 <b>공유 정적 비밀 하나로 관리자 로그인</b>이 가능하다는 경고입니다. 안내 문구는 “일반 관리자 계정을 만든 뒤 <code>general_settings.disable_env_credential_login: true</code> 를 설정하라”입니다. 이는 설정 파일 변경이므로 <b>이 가이드에서 바꾸지 않았습니다.</b> 고객의 보안 변경 절차로 따로 진행하세요.</p></div>
+    <figure class="shot small"><img src="{{img:env-login-warning}}" alt="Deployment health 창의 Critical 경고. Environment-credential login is enabled, 일반 관리자 계정을 만든 뒤 general_settings.disable_env_credential_login 을 true 로 설정하라는 안내"><figcaption><b>그림 2</b> 배너의 <i>Review</i> 를 누르면 나오는 Deployment health 창.</figcaption></figure>
+
+    <h3>6-2. 모델 추가 화면으로 가기</h3>
+    <p>왼쪽 메뉴 <b>Model Management</b> 를 열면 탭이 보입니다: <i>Deployed Models · Add Model · Auto-Routers · LLM Credentials · Pass-Through Endpoints · Health Status · Model Retry Settings · Model Group Alias · Model Access Group Budgets · Price Data Reload</i>. <b>Add Model</b> 탭을 엽니다.</p>
+
+    <h3>6-3. 입력 필드 (위에서 아래로)</h3>
+    <figure class="shot"><img src="{{img:add-model-top}}" alt="Add Model 탭의 위쪽. Provider는 Anthropic, LiteLLM Model Name(s)는 Custom Model Name과 claude-sonnet-5.5, Model Mappings의 Public Model Name은 ghcp-claude-sonnet-5.5, Upstream API Base는 http://127.0.0.1:4142, API Key는 자리표시자"><figcaption><b>그림 3</b> Add Model 탭 위쪽. API Key 칸의 <code>&lt;BRIDGE_API_KEY&gt;</code> 는 자리표시자이며 실제 키가 아닙니다.</figcaption></figure>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>필드 (화면 문구)</th><th>입력</th><th>설명</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Provider</th><td><code>Anthropic</code> 선택</td><td>Anthropic Messages API 형식으로 요청합니다. Claude Code 가 쓰는 <code>/v1/messages</code> 와 같은 형식입니다</td></tr>
+          <tr><th scope="row">LiteLLM Model Name(s)</th><td><code>Custom Model Name (Enter below)</code> 를 고르고, 아래 칸에 <span class="fill">&lt;Copilot 모델 ID&gt;</span> (예 <code>claude-sonnet-5.5</code>)</td><td>칸 아래 안내: “The model name LiteLLM will send to the LLM API”. 이 값이 브리지에 가는 <code>model</code> 입니다. UI 는 <code>anthropic/</code> 접두사 없이 <code>custom_llm_provider: anthropic</code> 으로 보냅니다 <span class="pill ok">직접 확인</span></td></tr>
+          <tr><th scope="row">Model Mappings → Public Model Name</th><td><span class="fill">&lt;별칭&gt;</span> (예 <code>ghcp-claude-sonnet-5.5</code>)</td><td>오른쪽 <b>LiteLLM Model Name</b> 칸에는 위에서 입력한 Copilot ID 가 자동으로 표시됩니다. 왼쪽 별칭만 편집합니다</td></tr>
+          <tr><th scope="row">Mode</th><td>비워 둠</td><td>“Optional - LiteLLM endpoint to use when health checking this model”. 이 가이드는 비워 두고 등록했습니다</td></tr>
+          <tr><th scope="row">Existing Credentials</th><td>비워 둠</td><td>“Either select existing credentials OR enter new provider credentials below”. 이 모델의 자격을 아래에 직접 입력합니다</td></tr>
+          <tr><th scope="row">Upstream API Base</th><td><code>http://127.0.0.1:4142</code> 또는 STEP 5 의 주소</td><td>끝에 <code>/v1</code> 을 붙이지 않습니다. 컨테이너이면 <code>127.0.0.1</code> 이 컨테이너 자신이므로 <a href="#s5">STEP 5</a> 의 주소를 씁니다</td></tr>
+          <tr><th scope="row">API Key</th><td>방식 B: <span class="fill">&lt;브리지 키&gt;</span> / 방식 A: 비워 둠</td><td>아래 <a href="#method">방식 A · B</a> 비교를 먼저 읽으세요. 키는 화면 공유 · 스크린샷에 나오지 않게 입력하세요(눈 아이콘으로 가려집니다)</td></tr>
+          <tr><th scope="row">Use workload identity federation · Team-BYOK Model · Model Access Group</th><td>사용하지 않음 · 비워 둠</td><td>이 구성과 무관합니다</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>6-4. Advanced Settings — 메타데이터</h3>
+    <figure class="shot"><img src="{{img:add-model-advanced}}" alt="Add Model 탭의 Advanced Settings. Custom Pricing, Attached Knowledge Bases, Guardrails, Tags, Use in pass-through routes, Kubernetes pod discovery, Cache Control Injection Points, LiteLLM Params, Model Info 입력칸이 보인다"><figcaption><b>그림 4</b> Advanced Settings(펼친 모습). <i>LiteLLM Params</i> 의 회색 글씨는 화면의 예시이며 값이 아닙니다. <i>Model Info</i> 는 아래 예시를 넣은 상태입니다.</figcaption></figure>
+    <p>Advanced Settings 의 항목은 <i>Custom Pricing · Attached Knowledge Bases (RAG) · Guardrails · Tags · Use in pass-through routes · Kubernetes pod discovery · Cache Control Injection Points · LiteLLM Params · Model Info</i> 입니다. <b>이 구성에서 반드시 채울 것은 없습니다.</b> 방식 A 를 쓸 때만 <i>LiteLLM Params</i> 를 씁니다.</p>
+    <div class="callout tip"><b class="t">필요한 메타데이터는? — 필수는 없고, 선택입니다</b>
+      <ul>
+        <li><b>필수 없음</b>: Model Info 를 비워 둔 모델에서도 Claude Code 의 <code>output_config.effort</code> 가 브리지까지 전달되는 것을 확인했습니다 <span class="pill ok">직접 확인</span>.</li>
+        <li>선택: 화면 표시 · 기능 표시를 현실에 맞추고 싶을 때 Model Info 에 JSON 을 넣습니다. 아래는 <b>입력과 저장이 되는 것</b>을 확인한 예시입니다. LiteLLM 이 이 값을 요청 검증 등에 어떻게 쓰는지는 시험하지 않았으니 시험 환경에서 확인하세요 <span class="pill bad">미검증</span>.</li>
+        <li><code>max_input_tokens</code> · <code>max_output_tokens</code> 는 카탈로그 값(1,000,000 · 128,000)이 아니라 <b>브리지가 실제로 적용하는 값</b>(위 <a href="#models">표</a>의 “현재 브리지 입력 한도 · 출력 한도”)으로 적어야 일관됩니다. Sonnet 5.5 의 출력은 카탈로그 128,000 이지만 런타임은 64,000 이므로 <code>64000</code> 을 씁니다.</li>
+        <li>가격(<code>input_cost_per_token</code> 등)은 Copilot 의 AI 크레딧 과금과 같은 단위가 아닙니다. 건드리지 않는 것을 권하며, <code>Block Unpriced Models</code> 는 켜지 마세요.</li>
+      </ul></div>
+    <div class="code"><span class="label">Model Info (JSON) 예시 — claude-sonnet-5.5, 현재 브리지 기준</span><pre><code>{
+  "mode": "chat",
+  "supports_reasoning": true,
+  "supports_adaptive_thinking": true,
+  "supports_xhigh_reasoning_effort": true,
+  "supports_vision": true,
+  "supports_function_calling": true,
+  "max_input_tokens": 200000,
+  "max_output_tokens": 64000
+}</code></pre></div>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>LiteLLM Model Name</th><th><code>max_input_tokens</code></th><th><code>max_output_tokens</code></th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>claude-sonnet-5.5</code></th><td class="num">200000 <small>(부록 A 패치 후 936000)</small></td><td class="num">64000</td></tr>
+          <tr><th scope="row"><code>claude-sonnet-5</code></th><td class="num">200000 <small>(패치 후 936000)</small></td><td class="num">64000</td></tr>
+          <tr><th scope="row"><code>claude-haiku-5.5</code></th><td class="num">872000</td><td class="num">128000</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 id="method">6-5. 브리지 인증 헤더 — 방식 B(권장) · 방식 A</h3>
+    <p>LiteLLM 이 브리지에 <code>x-api-key: &lt;브리지 키&gt;</code> 를 붙이게 하는 방법이 두 가지입니다. <b>같은 모델에 둘 다 쓰지는 마세요.</b></p>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th></th><th>방식 B — <b>API Key</b> 필드 (권장)</th><th>방식 A — LiteLLM Params 의 <code>extra_headers</code></th></tr></thead>
+        <tbody>
+          <tr><th scope="row">입력</th><td>API Key 에 <span class="fill">&lt;브리지 키&gt;</span></td><td>API Key 는 <b>비움</b>, LiteLLM Params 에 아래 JSON</td></tr>
+          <tr><th scope="row">Test Connect · <code>/v1/chat/completions</code></th><td><span class="pill ok">직접 확인</span> 성공</td><td><span class="pill ok">직접 확인</span> <code>Missing Anthropic API Key</code> 로 실패 (Claude Code 가 쓰는 <code>/v1/messages</code> 는 정상)</td></tr>
+          <tr><th scope="row">DB 저장</th><td><span class="pill ok">직접 확인</span> <b>암호화</b>되어 저장</td><td><span class="pill ok">직접 확인</span> 헤더 값이 <b>평문</b>으로 저장(UI · <code>/model/info</code> 에서는 가려짐). DB 백업 · 접근 권한에 유의</td></tr>
+          <tr><th scope="row">수정 · 키 교체</th><td><span class="pill ok">직접 확인</span> 모델 상세 화면의 <b>Update API Key</b> 로 키만 바꿉니다(재시작 없이 즉시 적용). <b>Edit Settings</b> 에서 Model Info 값을 바꿔 저장해도 키는 유지되었습니다(<code>max_output_tokens</code> 변경 1건으로 확인)</td><td><span class="pill ok">직접 확인</span> <b>Edit Settings</b> 의 <i>LiteLLM Params</i> 가 키를 <b>가려서</b>(앞 4자 · 뒤 4자만) 보여 주고, <b>아무것도 바꾸지 않고 <i>Save Changes</i> 만 눌러도 가려진 값이 그대로 저장되어</b> 브리지가 401 <code>Invalid bridge credential.</code> 을 돌려줍니다. 저장할 때마다 <i>LiteLLM Params</i> 에 올바른 키를 직접 다시 입력해야 합니다</td></tr>
+          <tr><th scope="row"><code>count_tokens</code> (Claude Code 가 이따금 호출)</th><td><span class="pill ok">직접 확인</span> 이 모델의 <b>Upstream API Base(브리지)</b> 로 전달되어 200. <code>api.anthropic.com</code> 으로 나가는 연결은 관찰되지 않음 (v{{litellm-version}}, 감시 대조군 확인)</td><td><span class="pill ok">직접 확인</span> LiteLLM 환경에 <code>ANTHROPIC_API_KEY</code> 가 없으면 LiteLLM 이 401 로 직접 응답(업스트림 호출 없음). Claude Code 는 추정으로 계속 동작</td></tr>
+          <tr><th scope="row">버전 · 환경 조건</th><td><b>v{{litellm-version}} 에서만 직접 확인.</b> 구버전은 <code>api_key</code> 가 있는 배포의 <code>count_tokens</code> 가 대화와 키를 <code>api.anthropic.com</code> 으로 보낼 수 있습니다(<a href="https://github.com/BerriAI/litellm/blob/e4f25265704e2b2c6cf6e81be2e4c5cffff896f4/litellm/llms/anthropic/count_tokens/token_counter.py#L54-L73">v1.100.0 소스</a>, <a href="{{pages-url}}guide-litellm.html">기존 가이드</a>는 1.97.0 에서 이를 관찰). <b>운영 중인 버전이 {{litellm-version}} 보다 낮거나 모른다면 방식 B 를 쓰기 전에 송신 여부를 먼저 확인</b>하세요</td><td><b>방식 A 도 버전 · 환경에 따라 달라집니다.</b> v{{litellm-version}} 에서 환경 변수 키가 없으면 401 이지만, LiteLLM 환경에 <code>ANTHROPIC_API_KEY</code> 가 있으면 그 키가 브리지로 전송됩니다(아래 주의). 구버전에서 <code>api_key</code> · 환경 키가 있을 때 <code>api.anthropic.com</code> 으로 나가는 경로는 위 링크와 같습니다. <b>버전과 <code>ANTHROPIC_API_KEY</code> 유무를 확인한 뒤 등록하세요(기본은 방식 B).</b> 어느 방식이든 아래 송신 확인을 하세요</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="code"><span class="label">방식 A 일 때 LiteLLM Params 에 넣는 JSON</span><pre><code>{
+  "extra_headers": {
+    "x-api-key": "<span class="fill">&lt;브리지 키&gt;</span>"
+  }
+}</code></pre></div>
+    <div class="callout warn"><b class="t">방식 A 의 추가 주의 · 송신 확인 (방식 A · B 공통, 모델을 등록하기 전에)</b>
+      <p>LiteLLM 의 <b>환경 변수에 <code>ANTHROPIC_API_KEY</code> 가 이미 있으면</b>(다른 Anthropic 모델용), 방식 A 에서 <code>count_tokens</code> 요청에 <b>그 키가 이 모델의 Upstream API Base(브리지 주소) 쪽으로 전송</b>되는 것을 확인했습니다(v{{litellm-version}}) <span class="pill ok">직접 확인</span>. 이 시험에서 <code>api.anthropic.com</code> 으로 나가는 연결은 관찰되지 않았습니다. 그러나 구버전에서는 같은 조건에서 대화와 키가 <code>api.anthropic.com</code> 으로 나갈 수 있습니다.</p>
+      <p><b>그래서</b> 운영 중인 LiteLLM 의 버전과 <code>ANTHROPIC_API_KEY</code> 유무를 먼저 확인하고, 버전이 {{litellm-version}} 보다 낮거나 모르면 <b>진짜 브리지 키를 넣은 모델로 시험하지 말고 확인용 임시 모델</b>로 다음을 하세요.</p>
+      <ol class="steps">
+        <li>UI 에서 임시 모델을 등록합니다: Provider <code>Anthropic</code>, LiteLLM Model Name <code>claude-haiku-5.5</code>, Public Model Name <code>ghcp-probe-test</code>, Upstream API Base 는 브리지 주소, API Key 는 <b>임의의 시험 값</b>입니다. 구버전은 모델의 키와 대화를 <code>api.anthropic.com</code> 으로 보낼 수 있으므로 <b>진짜 브리지 키를 넣으면 유출됩니다.</b></li>
+        <li>관리 PC 에서 아래 명령을 한 번 실행합니다(시험 문구 <code>hi</code> 만 보냅니다).</li>
+        <li>응답 본문과 송신 로그를 함께 봅니다. 본문이 <code>Invalid bridge credential.</code> 이면 요청이 <b>브리지까지 도착</b>한 것입니다(v{{litellm-version}} 에서 임의 키로 확인 <span class="pill ok">직접 확인</span>). 다른 문구이거나 응답이 없으면 <b>프로브 시각(±수 초)의 송신 로그</b>(방화벽 · 프록시 · DNS 질의 로그)에서 <code>api.anthropic.com</code> 연결을 대조하세요. 같은 VM 이 다른 Anthropic 모델로 이미 <code>api.anthropic.com</code> 을 쓰고 있어 구분이 안 되면 시험용 LiteLLM 에서 <code>HTTPS_PROXY</code> 를 시험용 수신기로 지정해 확인하세요(작성자는 이렇게 확인했습니다. 고객 환경에서는 실행하지 않았습니다 <span class="pill bad">미검증</span>).</li>
+        <li>끝나면 임시 모델을 삭제(<b>Delete model</b>)합니다.</li>
+      </ol></div>
+    <div class="code"><span class="label">관리 PC — count_tokens 를 한 번 보내기 (확인용 임시 모델 · 작성자 환경의 결과: HTTP 401, 본문 <code>Invalid bridge credential.</code>)</span><pre><code>printf 'LiteLLM 마스터 키: '; stty -echo; IFS= read -r LITELLM_MASTER_KEY; stty echo; echo
+printf 'Authorization: Bearer %s\n' "$LITELLM_MASTER_KEY" | curl -s -w "\nHTTP %{http_code}\n" https://<span class="fill">&lt;LiteLLM 주소&gt;</span>/v1/messages/count_tokens \
+  -H @- -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
+  -d '{"model":"ghcp-probe-test","messages":[{"role":"user","content":"hi"}]}'
+unset LITELLM_MASTER_KEY</code></pre></div>
+
+    <h3>6-6. 저장 · 연결 확인</h3>
+    <ol class="steps">
+      <li>(방식 B) 폼 아래의 <b>Test Connect</b> 를 눌러 연결을 먼저 확인합니다. 실패하면 Upstream API Base · API Key · 브리지 상태를 점검하세요. 방식 A 에서는 이 버튼이 실패하는 것이 정상입니다(위 표).</li>
+      <li><b>Add Model</b> 을 누릅니다. <b>Deployed Models</b> 탭에 별칭이 나타납니다. 같은 방법으로 <code>claude-sonnet-5</code>, <code>claude-haiku-5.5</code> 도 등록합니다.</li>
+      <li>모델 행을 열면 <i>Overview · Activity · Raw JSON</i> 탭과 <b>Test Connection</b> · <b>Update API Key</b> · <b>Edit Settings</b> · <b>Delete Model</b> 이 있습니다. <b>Raw JSON</b> 탭에서 <code>api_base</code> 와 <code>model</code> 이 의도한 값인지 확인하세요. 방식 B 모델의 <b>Test Connection</b> 은 “Connection test successful!” 을 보였습니다 <span class="pill ok">직접 확인</span>. 화면을 공유하거나 캡처하기 전에 키가 보이는지 먼저 확인합니다.</li>
+      <li>이 시점에는 <b>아직 개발자에게 알리지 마세요.</b> 헤더 전달(STEP 7)과 종단 간 검증(STEP 9)을 마친 뒤에 공개합니다.</li>
+    </ol>
+    <figure class="shot"><img src="{{img:models-list}}" alt="Deployed Models 목록. existing-model은 Defined in config, ghcp-claude-sonnet-5.5, ghcp-claude-sonnet-5, ghcp-claude-haiku-5.5가 보이고 오른쪽 Actions 열에 스위치와 휴지통 아이콘이 있다"><figcaption><b>그림 5</b> Deployed Models(1900px 너비 화면). 기존 모델 <code>existing-model</code> 은 <i>Defined in config</i> 라 스위치가 비활성입니다. <b>Costs</b> 열의 금액은 LiteLLM 자체 가격표 값이며 Copilot 과금이 아닙니다(점 표기 모델 2개는 가격표에 없어 “-” 입니다). 화면이 좁으면 Actions 열이 보이지 않으니 창을 넓히세요.</figcaption></figure>
+
+    <h3>6-7. 모델 비활성화 · 삭제 — 롤백 수단</h3>
+    <ul class="plain">
+      <li><b>일시 중지</b>: Deployed Models 의 Actions 열 스위치(<i>Pause model</i> / <i>Resume model</i>). 중지하면 그 별칭으로 온 요청은 HTTP 403 <code>permission_error</code>, <code>Model is blocked</code> 가 돌아오고, 재개하면 다시 200 입니다 <span class="pill ok">직접 확인</span>. <b>다른 모델에는 영향이 없습니다.</b></li>
+      <li><b>삭제</b>: 휴지통(<i>Delete model</i>). 되돌릴 수 없으니 <b>먼저 일시 중지 → 영향 없음을 확인 → 삭제</b> 순서로 하세요. 삭제 전에 <i>Raw JSON</i> 의 내용(키는 제외)을 기록해 두면 다시 등록할 때 편합니다.</li>
+      <li><b>브리지 키 교체</b>: 방식 B 는 모델 상세 화면의 <b>Update API Key</b>, 방식 A 는 <b>Edit Settings</b> 의 <i>LiteLLM Params</i> 에 새 키를 직접 입력(위 표의 주의). 전체 절차는 <a href="#security">보안 · 데이터</a> 의 비밀 교체 표에 있습니다.</li>
+      <li>설정 파일에 정의된 기존 모델은 위 스위치 · 삭제가 비활성입니다. 이 가이드의 롤백은 <b>새로 만든 3개 모델</b>에만 적용됩니다.</li>
+    </ul>
+  </section>
+
+  <section id="s7">
+    <h2><span class="step-no">STEP 7</span> 헤더 전달과 개발자 가상 키</h2>
+    <p class="goal">브리지가 개발자별 대화를 구분하려면 Claude Code 의 <b>세션 · 서브에이전트 ID 헤더</b>가 브리지까지 와야 합니다. LiteLLM 은 기본값에서 이 헤더를 <b>전달하지 않습니다</b>. 그리고 개발자에게는 <b>모델이 제한된 가상 키</b>를 따로 발급합니다.</p>
+
+    <h3>7-1. 왜 필요한가 — 직접 측정한 차이</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>조건 (브리지에 같은 모델 · 같은 요청 4건을 동시에 보낸 시험)</th><th>총 시간</th><th>브리지의 처리</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">요청마다 다른 <code>x-claude-code-session-id</code></th><td class="num ok">7.4초</td><td>세션별로 <b>병렬</b> 처리</td></tr>
+          <tr><th scope="row">세션 ID 없음 <small>(LiteLLM 기본값)</small></th><td class="num">23.5초</td><td>한 익명 세션으로 묶여 <b>직렬</b> 처리</td></tr>
+          <tr><th scope="row">모두 같은 세션 ID</th><td class="num">24.7초</td><td>직렬 처리</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li>두 개의 서로 다른 대화를 번갈아 보냈을 때, 헤더가 없어도 <b>각 대화는 자기 이력만 돌려받았습니다(교차 노출 없음)</b>. 대신 대화가 바뀔 때마다 브리지가 <code>bridge.history_reconciled</code> 를 기록하며 <b>이전 세션 파일을 지우고 전체 이력을 다시 만듭니다</b>(6요청 중 5건). 서로 다른 세션 ID 를 보내면 0건이었습니다 <span class="pill ok">직접 확인</span>.</li>
+      <li>즉 헤더가 없으면 <b>개발자 500명이 한 줄로 서서 기다리고</b>, 긴 대화일수록 매번 이력을 다시 보내는 비용이 커집니다.</li>
+      <li>Claude Code 의 세션 ID 는 <b>에이전트 · 세션을 구분하는 값이지 사람을 식별하지 않습니다</b>(<a href="https://code.claude.com/docs/en/llm-gateway-protocol#request-headers">공식 문서</a>). 사람은 가상 키로 식별합니다.</li>
+    </ul>
+
+    <h3>7-2. UI 에서 켜기</h3>
+    <ol class="steps">
+      <li>왼쪽 메뉴의 <b>SETTINGS</b> 그룹 → <b>Settings</b>(펼침) → <b>Admin Settings</b> → 탭 <b>UI Settings</b>.</li>
+      <li><b>Forward client headers to LLM API</b> 를 <b>켭니다</b>. 토글 순서는 <i>Disable model add for internal users</i> · <i>Disable team admin delete team user</i> · <i>Require authentication for public AI Hub</i> · <b>Forward client headers to LLM API</b> · <i>Forward LLM provider auth headers</i> 입니다. 바로 위의 <i>Require authentication for public AI Hub</i> 와 아래의 <i>Forward LLM provider auth headers</i> 를 포함해 <b>다른 토글은 건드리지 않습니다.</b></li>
+      <li><b>Forward LLM provider auth headers</b> 는 <b>꺼 둡니다.</b> 화면 설명대로 이 토글은 클라이언트가 보낸 <code>x-api-key</code> 등으로 <b>배포에 설정한 키를 덮어쓰게</b> 하므로, 브리지 키를 중앙에서 통제하려는 이 구성에는 맞지 않습니다.</li>
+    </ol>
+    <figure class="shot"><img src="{{img:ui-settings}}" alt="UI Settings의 토글들. Forward client headers to LLM API는 켜져 있고 Forward LLM provider auth headers는 꺼져 있다"><figcaption><b>그림 6</b> UI Settings. <i>Forward client headers to LLM API</i> 가 켜진 상태. 화면 설명이 “Authorization, anthropic-beta, x-* 헤더를 전달”이라고 적혀 있지만, 아래 검증에서 <b>개발자 가상 키(Authorization)는 전달되지 않았습니다.</b></figcaption></figure>
+    <div class="callout warn"><b class="t">이 토글은 모든 모델에 적용됩니다</b>
+      <p>기존에 쓰던 다른 공급자의 모델도 <code>x-claude-code-session-id</code> 같은 헤더를 함께 받게 됩니다. 허용할 수 없다면 UI 대신 <b>설정 파일에서 이 모델들만</b> 지정하세요(<span class="pill ok">직접 확인</span>). 운영 파일을 덮어쓰지 말고 <b>복사본에 항목을 추가해 차이를 확인한 뒤</b> 고객의 변경 절차로 반영합니다. 반영에 재시작이 필요한지는 배포 방식에 따릅니다(이 가이드는 재시작 명령을 제시하지 않습니다).</p></div>
+    <div class="code"><span class="label">config.yaml 에 추가할 부분 (기존 항목은 그대로 두고 이 블록만 더합니다)</span><pre><code>litellm_settings:
+  model_group_settings:
+    forward_client_headers_to_llm_api:
+      - ghcp-claude-sonnet-5.5
+      - ghcp-claude-sonnet-5
+      - ghcp-claude-haiku-5.5</code></pre></div>
+    <p><small>이미 <code>litellm_settings</code> 가 있으면 그 아래에 <code>model_group_settings</code> 만 합칩니다. 이 방식에서는 UI 토글을 켤 필요가 없습니다. 공식 문서: <a href="https://docs.litellm.ai/docs/proxy/forward_client_headers">forward_client_headers</a> — LiteLLM 은 모든 헤더를 전달하지 않고 허용된 <code>x-*</code> 와 <code>anthropic-beta</code> 만 전달하며 <code>x-stainless-*</code> 와 프록시 자격은 제외합니다.</small></p>
+
+    <h3>7-3. 검증 — LiteLLM 이 브리지로 무엇을 보내는가</h3>
+    <p>브리지 대신 <b>받은 헤더를 기록하는 시험용 서버</b>(<a href="#appendix-echo">부록 B</a>)로 확인합니다. 임시 모델 하나와 임시 키 하나만 쓰고, 끝나면 지웁니다. <b>기존 모델 · 트래픽에는 영향이 없습니다.</b> 기록 파일에는 비밀 값이 남지 않습니다(알려 준 비밀과 같으면 이름표만, 모르는 값이면 해시 앞 10자).</p>
+    <ol class="steps">
+      <li>이 단계의 <b>7-4</b> 를 먼저 해서 <b>시험용 가상 키</b>를 하나 만듭니다. 키 이름 <code>echo-test</code>, Models 는 아래 임시 별칭 하나만.</li>
+      <li>UI 의 Add Model 로 <b>임시 모델</b>을 등록합니다: Provider <code>Anthropic</code>, Custom Model Name <code>claude-haiku-5.5</code>, Public Model Name <code>ghcp-echo-test</code>, Upstream API Base <code>http://127.0.0.1:4199</code>, API Key 는 <b>진짜 모델과 같은 브리지 키</b>(방식 B). LiteLLM 이 컨테이너면 STEP 5 의 주소에 맞춰 <code>ECHO_HOST</code> 도 지정합니다. 헤더 전달을 UI 토글이 아니라 위의 <code>config.yaml</code> 모델별 목록으로 켰다면 <b>이 임시 별칭(<code>ghcp-echo-test</code>)도 그 목록에 넣어야</b> 세션 헤더가 도착합니다.</li>
+      <li>VM 에서 시험용 서버를 실행합니다.</li>
+    </ol>
+    <div class="code"><span class="label">VM 터미널 1 — 시험용 서버 (127.0.0.1:4199, 로그는 ./echo.log)</span><pre><code>printf '시험용 가상 키: '; stty -echo; IFS= read -r ECHO_DEVELOPER_KEY; stty echo; echo
+export ECHO_DEVELOPER_KEY
+export ECHO_BRIDGE_KEY=$(sudo sed -n 's/^BRIDGE_API_KEY=//p' /etc/copilot-bridge/bridge.env)
+node header-echo.mjs</code></pre></div>
+    <div class="code"><span class="label">VM 터미널 2 — LiteLLM 을 거쳐 한 번 호출 (개발자 PC 가 보내는 것과 같은 모양)</span><pre><code>printf '시험용 가상 키: '; stty -echo; IFS= read -r TEST_KEY; stty echo; echo
+curl -s -o /dev/null -w "HTTP %{http_code}\n" https://<span class="fill">&lt;LiteLLM 주소&gt;</span>/v1/messages \
+  -H "Authorization: Bearer $TEST_KEY" -H "x-api-key: $TEST_KEY" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
+  -H "x-claude-code-session-id: test-session-1" -H "x-claude-code-agent-id: test-agent-1" -H "x-stainless-lang: js" \
+  -d '{"model":"ghcp-echo-test","max_tokens":16,"messages":[{"role":"user","content":"hi"}]}'
+unset TEST_KEY
+python3 -c 'import json
+for line in open("echo.log"):
+    d = json.loads(line); print(d["method"], d["path"], d["model"])
+    for k, v in d["headers"].items():
+        if k.startswith(("x-", "auth", "anthropic")): print("   ", k, ":", v)'</code></pre></div>
+    <p><small>Claude Code 의 <code>apiKeyHelper</code> 는 같은 값을 <code>Authorization: Bearer</code> 와 <code>x-api-key</code> <b>두 헤더</b>로 보냅니다(<a href="https://code.claude.com/docs/en/llm-gateway-connect">공식 문서</a>). 위 시험도 두 헤더를 모두 보내며, 그 값이 브리지에 도착하지 않아야 합니다.</small></p>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>헤더</th><th>토글 ON 일 때 (직접 확인)</th><th>토글 OFF 일 때 (직접 확인)</th><th>판정</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>x-api-key</code></th><td><code>&lt;== bridge-key</code></td><td><code>&lt;== bridge-key</code></td><td>브리지 키가 도착해야 함. <b>다른 이름표(developer-virtual-key 등)가 보이면 즉시 중단</b></td></tr>
+          <tr><th scope="row"><code>x-claude-code-session-id</code></th><td>도착</td><td>없음</td><td>ON 에서 도착해야 함</td></tr>
+          <tr><th scope="row"><code>x-claude-code-agent-id</code></th><td>도착</td><td>없음</td><td>ON 에서 도착해야 함</td></tr>
+          <tr><th scope="row"><code>authorization</code></th><td>없음</td><td>없음</td><td><b>개발자 가상 키가 브리지로 가지 않아야 함</b></td></tr>
+          <tr><th scope="row"><code>x-stainless-*</code></th><td>없음</td><td>없음</td><td>전달되지 않음(공식 문서와 일치)</td></tr>
+          <tr><th scope="row"><code>anthropic-version</code></th><td>도착</td><td>도착</td><td>항상 전달됨</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li>모두 기대대로면 시험용 서버를 <code>Ctrl+C</code> 로 끝내고 <code>unset ECHO_DEVELOPER_KEY ECHO_BRIDGE_KEY</code> 를 실행하세요. <b>임시 모델은 UI 휴지통(Delete model)으로, 임시 키는 UI 에서 삭제</b>하고, <code>echo.log</code> 를 지웁니다.</li>
+      <li>이 표는 LiteLLM {{litellm-version}} 에서 얻은 결과입니다. <b>버전을 올리거나 설정을 바꾸면 반드시 다시 하세요.</b> 공식 소스에는 전달 헤더의 병합 순서(허용 헤더 → <code>extra_headers</code> → provider 헤더, 나중 값이 우선)와 <code>count_tokens</code> 경로가 일반 헤더를 전달하지 않는다는 설명이 있습니다(v1.113.5 소스 검토, <span class="pill tip">공식 문서</span>).</li>
+      <li>실제 브리지에서의 간접 확인: 서브에이전트를 쓰는 작업을 하면 브리지 로그에 <code>"claudeAgent":"subagent"</code> 가 나타납니다(<code>x-claude-code-agent-id</code> 가 도착한다는 뜻, <a href="#s9">STEP 9</a>).</li>
+    </ul>
+
+    <h3>7-4. 개발자 가상 키 만들기</h3>
+    <ol class="steps">
+      <li>왼쪽 메뉴 <b>Virtual Keys</b> → <b>Create New Key</b>.</li>
+      <li><b>Key Name</b>(필수): 사번 같은 <b>안정적인 식별자</b>(예: <code>dev-<span class="fill">&lt;사번&gt;</span></code>). 사용량 · 로그에서 사람을 찾는 유일한 단서입니다.</li>
+      <li><b>Models</b>: <b>이 가이드의 별칭 3개만 선택</b>합니다. 이 칸은 “optional - leave empty to allow access to all models”라서 <b>비워 두면 이 LiteLLM 의 모든 모델에 접근</b>하게 됩니다 <span class="pill ok">직접 확인</span>. 목록의 <i>All Proxy Models</i> 도 고르지 마세요.</li>
+      <li><b>Key Type</b>: <code>AI APIs</code>. <b>Optional Settings</b> 에서 분당 요청 한도(RPM) · TPM · 최대 예산(Max Budget, 점 표기 모델은 기록 비용이 0 이라 작동하지 않을 수 있음 — <a href="#ops">운영 3</a>) · 만료(Key Lifecycle 의 Expire Key) · 동시 요청 수(Advanced Settings 의 Max Parallel Requests)를 정책에 맞게 정합니다.</li>
+      <li><b>Create Key</b> → “Save your Key” 창의 키를 <b>그 자리에서</b> 안전한 곳에 전달합니다. <b>다시 볼 수 없습니다.</b></li>
+    </ol>
+    <figure class="shot small"><img src="{{img:create-key}}" alt="Create New Key 화면의 Key Details. Key Name은 example-developer, Models는 ghcp-claude-sonnet-5.5, ghcp-claude-sonnet-5, ghcp-claude-haiku-5.5 세 개, Key Type은 AI APIs"><figcaption><b>그림 7</b> 가상 키 만들기. Models 에 별칭 3개를 <b>명시적으로</b> 골랐습니다(<code>example-developer</code> 는 예시 이름).</figcaption></figure>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>시험 (직접 확인)</th><th>결과</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Models 에 없는 별칭(예: <code>existing-model</code>)으로 요청</th><td>HTTP 403 <code>permission_error</code>, <code>key_model_access_denied</code></td></tr>
+          <tr><th scope="row">RPM 한도 2 인 키로 연속 3건</th><td>3번째부터 HTTP 429. 응답 헤더는 <code>retry-after: 60</code> · <code>rate_limit_type: requests</code> · <code>rate_limited_by: api_key</code> · <code>reset_at</code> 이었고 <code>x-ratelimit-*</code> 헤더는 없었습니다. Claude Code 는 일시적인 429 를 <code>Retry-After</code> 를 존중하며 최대 10번까지 재시도하므로 한도를 정할 때 이 재시도를 감안하세요(<a href="https://code.claude.com/docs/en/llm-gateway-rollout">rollout</a> · <a href="https://code.claude.com/docs/en/errors#automatic-retries">errors</a>)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>키가 많을 때(개발자 약 500명)는 UI 에서 한 명씩 만들지 말고 <b>관리 API</b> 로 자동화합니다. 필드 구성은 <a href="https://docs.litellm.ai/docs/proxy/virtual_keys">공식 문서</a>를 따릅니다. 이 가이드에서 시험한 필드는 <code>key_alias</code> · <code>models</code> · <code>rpm_limit</code> 이고, <code>duration</code> · <code>max_budget</code> · <code>tpm_limit</code> · <code>max_parallel_requests</code> 는 문서 확인만 했습니다.</p>
+    <div class="code"><span class="label">관리자 PC — 개발자 1명분 키 발급 (마스터 키는 이 PC 의 입력 프롬프트로만)</span><pre><code>printf 'LiteLLM 마스터 키: '; stty -echo; IFS= read -r LITELLM_MASTER_KEY; stty echo; echo
+printf 'Authorization: Bearer %s\n' "$LITELLM_MASTER_KEY" | curl -s -X POST https://<span class="fill">&lt;LiteLLM 주소&gt;</span>/key/generate \
+  -H @- -H "content-type: application/json" \
+  -d '{"key_alias":"dev-<span class="fill">&lt;사번&gt;</span>","models":["ghcp-claude-sonnet-5.5","ghcp-claude-sonnet-5","ghcp-claude-haiku-5.5"],"rpm_limit":<span class="fill">&lt;분당 요청 한도&gt;</span>}'
+unset LITELLM_MASTER_KEY</code></pre></div>
+    <div class="callout bad"><b class="t">키를 다룰 때의 원칙</b>
+      <ul>
+        <li><b>마스터 키는 개발자에게 절대 주지 않습니다.</b> 개발자 PC · 저장소 · 설정 배포 파일에도 넣지 않습니다(<a href="https://docs.litellm.ai/docs/proxy/security_best_practices">공식 문서</a>).</li>
+        <li>발급한 키는 <b>메일 · 채팅 · 티켓에 평문으로 보내지 않습니다.</b> 사내 비밀 관리 도구나 본인 인증이 되는 발급 포털을 쓰세요. 한 키를 여러 명이 공유하지 않습니다.</li>
+        <li>키마다 <b>만료일</b>을 두고, 퇴사 · 이동 시 즉시 삭제할 절차를 정합니다.</li>
+        <li>가상 키를 만들 때 마다 Models 를 확인하세요. 한 번의 실수로 전 모델에 열립니다.</li>
+      </ul></div>
+  </section>
+
+  <section id="s8">
+    <h2><span class="step-no">STEP 8</span> 개발자 PC — Claude Code 설정</h2>
+    <p class="goal">개발자 PC 는 <b>사내 LiteLLM 주소와 자기 가상 키</b>만 알면 됩니다. GitHub 로그인도, Copilot 토큰도, 브리지 키도 필요 없고 <b>가지고 있어서도 안 됩니다.</b> 설정은 가능하면 <b>관리 설정(managed settings)</b> 파일로 한 번에 배포하고, 가상 키만 개발자별로 따로 둡니다.</p>
+    <div class="callout tip"><b class="t">이 단계의 검증 수준</b>
+      <p>같은 내용을 Claude Code {{claude-version}} 의 <code>--settings</code> 파일과 환경 변수로 macOS 에서 시험했습니다 <span class="pill ok">직접 확인</span>. 아래 <b>관리 설정 파일을 시스템 폴더에 두고 MDM 으로 배포하는 것</b>, Windows · Linux PC, 키 보관소 연동은 실행하지 못했습니다 <span class="pill bad">미검증</span>. 소수의 시험 PC 에서 먼저 확인하세요.</p></div>
+
+    <h3>8-1. 설치 — 버전 고정</h3>
+    <div class="code"><span class="label">개발자 PC 터미널 — npm 으로 버전 지정 설치 (sudo 를 쓰지 않습니다. macOS 에서는 프로젝트 폴더에 설치해 시험했고, 전역 설치 <code>-g</code> · Linux · Windows 는 미검증)</span><pre><code>npm install -g @anthropic-ai/claude-code@{{claude-version}}
+claude --version</code></pre></div>
+    <p>회사에서 쓰는 소프트웨어 배포 수단이 있다면 그것으로 같은 버전을 배포하세요. 공식 설치 방법(네이티브 설치기 · Homebrew 등)은 <a href="https://code.claude.com/docs/en/setup">Set up Claude Code</a> 에 있으며 이 가이드에서는 시험하지 않았습니다 <span class="pill bad">미검증</span>. <code>allowedProviders</code> 를 쓰려면 v2.1.285 이상이어야 합니다.</p>
+
+    <h3>8-2. 설정 파일 위치 (OS 별)</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>OS</th><th>관리 설정 파일 (조직이 배포, 개발자가 못 바꿈)</th><th>사용자 설정 (개인)</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">macOS</th><td><code>/Library/Application Support/ClaudeCode/managed-settings.json</code></td><td><code>~/.claude/settings.json</code></td></tr>
+          <tr><th scope="row">Linux · WSL</th><td><code>/etc/claude-code/managed-settings.json</code></td><td><code>~/.claude/settings.json</code></td></tr>
+          <tr><th scope="row">Windows</th><td><code>C:\Program Files\ClaudeCode\managed-settings.json</code></td><td><code>%USERPROFILE%\.claude\settings.json</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><small>출처: <a href="https://code.claude.com/docs/en/managed-settings">Managed settings</a>. 파일 외에 macOS 구성 프로파일 · Windows 레지스트리 등 MDM 방식도 있습니다. WSL 은 <code>wslInheritsWindowsSettings</code> 가 <code>true</code> 일 때만 Windows 의 관리 설정을 읽습니다(<a href="https://code.claude.com/docs/en/llm-gateway-rollout">rollout</a>). 관리 설정은 개발자가 덮어쓸 수 없어서 <b>잘못 배포하면 전원이 막힙니다</b> — 소수 PC 에서 먼저 확인하세요.</small></p>
+
+    <h3>8-3. 가상 키 — 개발자별로 따로 두기</h3>
+    <p>설정 파일에는 키를 넣지 않고 <b><code>apiKeyHelper</code></b>(키를 출력하는 명령)를 지정합니다. 공식 문서에 따르면 <code>apiKeyHelper</code> 가 쓰이는 동안 요청은 개발자의 claude.ai 구독 로그인 대신 이 자격을 싣고, 저장된 claude.ai 로그인은 보내지 않습니다(<a href="https://code.claude.com/docs/en/llm-gateway#subscriptions-and-gateways">공식 문서</a>). 게이트웨이가 401 · 403 을 돌려주면 Claude Code 가 스크립트를 다시 실행해 새 값으로 재시도합니다(<a href="https://code.claude.com/docs/en/errors#automatic-retries">errors</a>).</p>
+    <div class="code"><span class="label">개발자 PC (macOS · Linux) — 가장 단순한 키 도우미: 권한 600 파일에서 읽어 출력 (시험한 방식과 같음)</span><pre><code>mkdir -p ~/.config/claude-gateway &amp;&amp; chmod 700 ~/.config/claude-gateway
+printf '발급받은 LiteLLM 가상 키: '; stty -echo; IFS= read -r K; stty echo; echo
+(umask 077; printf '%s' "$K" &gt; ~/.config/claude-gateway/litellm-key); unset K
+printf '#!/bin/sh\ncat "$HOME/.config/claude-gateway/litellm-key"\n' &gt; ~/.config/claude-gateway/key-helper.sh &amp;&amp; chmod 700 ~/.config/claude-gateway/key-helper.sh</code></pre></div>
+    <ul class="plain">
+      <li>더 안전한 보관(macOS 키체인, Windows 자격 증명 관리자, Linux Secret Service, 회사 비밀 관리 도구)을 쓸 수 있고 권장합니다. 도우미는 <b>키 한 줄만 표준 출력</b>하면 됩니다. 이 가이드는 그 연동을 시험하지 않았습니다 <span class="pill bad">미검증</span>.</li>
+      <li>Claude Code 는 도우미의 결과를 5분 동안 재사용합니다(기본값. <code>CLAUDE_CODE_API_KEY_HELPER_TTL_MS</code> 로 조정, <a href="https://code.claude.com/docs/en/env-vars">환경 변수 문서</a>). 키를 바꾼 직후 5분은 이전 키가 쓰일 수 있다고 보세요.</li>
+      <li>대안으로 셸의 환경 변수 <code>ANTHROPIC_AUTH_TOKEN</code> 에 키를 둘 수도 있습니다(시험함). 셸 설정 파일에 평문으로 쓰지 마세요.</li>
+    </ul>
+
+    <h3>8-4. 관리 설정 파일 내용</h3>
+    <div class="code"><span class="label">managed-settings.json — 복사해서 <span class="fill">&lt;…&gt;</span> 만 채웁니다 (시험한 내용과 같고 주소만 https 로 바꿈)</span><pre><code>{
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://<span class="fill">&lt;LiteLLM 주소&gt;</span>",
+    "ANTHROPIC_MODEL": "ghcp-claude-sonnet-5.5",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "ghcp-claude-sonnet-5.5",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "ghcp-claude-sonnet-5.5",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "ghcp-claude-haiku-5.5",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "ghcp-claude-haiku-5.5",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "CLAUDE_CODE_ATTRIBUTION_HEADER": "0",
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000"
+  },
+  "apiKeyHelper": "<span class="fill">&lt;키 도우미 절대 경로&gt;</span>",
+  "availableModels": ["ghcp-claude-sonnet-5.5", "ghcp-claude-sonnet-5", "ghcp-claude-haiku-5.5"],
+  "modelPicker": {
+    "replaceBuiltInOptions": true,
+    "options": [
+      { "model": "ghcp-claude-sonnet-5.5", "label": "Claude Sonnet 5.5 (via Copilot)" },
+      { "model": "ghcp-claude-sonnet-5", "label": "Claude Sonnet 5 (via Copilot)" },
+      { "model": "ghcp-claude-haiku-5.5", "label": "Claude Haiku 5.5 (via Copilot)" }
+    ]
+  }
+}</code></pre></div>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>키</th><th>뜻</th><th>비고</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>ANTHROPIC_BASE_URL</code></th><td>Claude Code 가 말을 거는 게이트웨이 주소. <b>끝에 <code>/v1</code> 을 붙이지 않습니다</b></td><td>게이트웨이는 <code>/v1/messages</code> 를 받아야 합니다(<a href="https://code.claude.com/docs/en/llm-gateway-protocol">공식 문서</a>). <code>https</code> 와 사내 CA 는 <a href="#security">보안</a></td></tr>
+          <tr><th scope="row"><code>ANTHROPIC_MODEL</code></th><td>시작할 때의 기본 모델 별칭</td><td>LiteLLM 의 <b>Public Model Name</b> 과 정확히 같아야 합니다</td></tr>
+          <tr><th scope="row"><code>ANTHROPIC_DEFAULT_SONNET_MODEL</code> · <code>_OPUS_</code> · <code>_HAIKU_</code></th><td><code>/model</code> 의 역할 이름(sonnet · opus · haiku)이 가리킬 별칭</td><td>이 계정에는 Opus 가 없어 Opus 도 Sonnet 별칭으로 매핑했습니다. 고객 계정에 Opus 가 있어도 <b>시험 전에는 연결하지 마세요</b> <span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row"><code>CLAUDE_CODE_SUBAGENT_MODEL</code></th><td>서브에이전트가 쓸 모델</td><td>Haiku 별칭으로 처리되는 것을 확인했습니다 <span class="pill ok">직접 확인</span> (브리지 로그 <code>claudeAgent":"subagent"</code>). 백그라운드 작업은 기본값이 Haiku 계열이라, 이 모델이 등록되지 않았다면 Haiku 역할도 꼭 지정하세요(<a href="https://code.claude.com/docs/en/model-config">model-config</a>)</td></tr>
+          <tr><th scope="row"><code>CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC</code></th><td>업데이트 확인 · 원격 측정 같은 비필수 외부 통신을 끔</td><td><b>0 이 아니라 1 로 켭니다.</b> 값이 비어 있지 않으면(<code>0</code> 포함) 켜진 것으로 처리됩니다(<a href="https://code.claude.com/docs/en/env-vars">공식 문서</a>). 자동 업데이트 정책은 별도로 정하세요</td></tr>
+          <tr><th scope="row"><code>CLAUDE_CODE_ATTRIBUTION_HEADER</code></th><td><code>0</code> 이면 시스템 프롬프트 맨 앞의 속성 블록(클라이언트 버전 · 프롬프트 지문)을 뺌</td><td>시험한 설정에 포함했습니다. v2.1.181 이전에는 요청마다 바뀌는 값이 있어 게이트웨이 캐시를 깨므로 반드시 <code>0</code> (<a href="https://code.claude.com/docs/en/env-vars">공식 문서</a>)</td></tr>
+          <tr><th scope="row"><code>CLAUDE_CODE_AUTO_COMPACT_WINDOW</code></th><td>대화를 압축하기 시작하는 토큰 수</td><td>현재 브리지의 Sonnet 한도(200,000)에 맞춘 값입니다. 패치로 올렸다면 함께 올립니다 (<a href="#models">위</a>)</td></tr>
+          <tr><th scope="row"><code>apiKeyHelper</code></th><td>가상 키를 출력하는 실행 파일의 <b>절대 경로</b></td><td>개발자 PC 마다 경로가 다르면 관리 설정이 아니라 사용자 설정에 둡니다</td></tr>
+          <tr><th scope="row"><code>availableModels</code> · <code>modelPicker</code></th><td><code>/model</code> 선택 목록을 이 3개로 제한</td><td>두 키를 설정에 넣은 채 Claude Code 가 정상 동작하는 것까지 확인했습니다 <span class="pill ok">직접 확인</span>. <code>/model</code> 목록이 3개로 제한되는지, 목록 밖 모델이 막히는지는 시험하지 않았습니다 <span class="pill bad">미검증</span>. 공식 문서: 관리 설정의 목록은 <code>/model</code> · <code>--model</code> 로 목록 밖 모델을 고르지 못하게 하고, <b>Default</b> 항목은 기본 매칭에서는 그대로라 <code>enforceAvailableModels</code> 가 함께 필요합니다(<a href="https://code.claude.com/docs/en/settings-reference#availablemodels">settings-reference</a>). 이 키는 예시에 넣지 않았고 시험하지 않았습니다 <span class="pill bad">미검증</span>. 쓰려면 Claude Code v2.1.175 이상이 필요하고, 관리 설정이 배포된 경우 관리 설정에서만 읽힙니다. LiteLLM 키가 최종 방어선입니다</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout warn"><b class="t">게이트웨이만 쓰도록 강제하기 (선택, 시험 후에)</b>
+      <p>같은 관리 설정에 <code>"allowedProviders": ["customEndpoint"]</code> 를 추가하면 Claude Code 는 <code>env</code> 에 고정한 게이트웨이 주소 외에는 쓰지 않습니다(Anthropic 직접 연결 · 개발자의 개인 프록시 포함 거부, v2.1.285 이상, <a href="https://code.claude.com/docs/en/llm-gateway">공식 문서</a>). 이 가이드에서 시험하지 않았으므로 <span class="pill bad">미검증</span> 소수 PC 에서 먼저 확인하고, 모든 게 정상일 때 추가하세요. 잘못 배포하면 해당 PC 의 Claude Code 가 시작되지 않습니다.</p>
+      <p>또 하나: 관리 설정에 이미 <code>forceLoginMethod</code> · <code>forceLoginOrgUUID</code> 가 있으면 <code>apiKeyHelper</code> · <code>ANTHROPIC_AUTH_TOKEN</code> 같은 게이트웨이 자격이 <b>막힌다</b>고 공식 문서에 적혀 있습니다(<a href="https://code.claude.com/docs/en/settings-reference">settings-reference</a> 의 <code>allowedAdminConsoleOrgUUIDs</code> 항목). 이미 쓰고 있다면 배포 전에 정책을 먼저 점검하세요 <span class="pill bad">미검증</span>.</p></div>
+
+    <h3>8-5. 사내 TLS · 프록시</h3>
+    <ul class="plain">
+      <li>Claude Code 는 기본으로 번들된 CA 와 <b>운영체제 인증서 저장소</b>를 함께 신뢰합니다(네이티브 설치는 항상, npm 설치는 Node 22.15 이상). 사내 CA 가 OS 저장소에 배포되어 있으면 추가 설정이 없습니다. 아니면 <code>NODE_EXTRA_CA_CERTS=/경로/사내-CA.pem</code> 을 지정하세요(<a href="https://code.claude.com/docs/en/network-config">network-config</a>).</li>
+      <li>회사 프록시를 거쳐야 하면 <code>HTTPS_PROXY</code> · <code>NO_PROXY</code> 를 씁니다(같은 문서). 프록시가 스트리밍 응답을 모았다가 한꺼번에 내보내면 안 됩니다 (<a href="#trouble">장애 해결</a>).</li>
+      <li>이 항목들은 시험하지 않았습니다 <span class="pill bad">미검증</span>.</li>
+    </ul>
+
+    <h3>8-6. 개발자가 스스로 확인하기</h3>
+    <ol class="steps">
+      <li><code>claude</code> 를 실행합니다. “Sign in to your organization's gateway” 화면이 아니라 바로 입력 화면이 나와야 합니다(이 구성은 회사 계정 로그인을 쓰지 않습니다).</li>
+      <li><code>/status</code> 를 엽니다. <code>Anthropic base URL</code> 에 사내 LiteLLM 주소가 보이고, 인증 줄에 <code>apiKeyHelper</code>(또는 <code>ANTHROPIC_AUTH_TOKEN</code>)가 보여야 합니다. <b><code>Login method</code> 에 claude.ai 계정이 나오면</b> 가상 키가 적용되지 않은 것입니다(<a href="https://code.claude.com/docs/en/llm-gateway-connect#check-for-an-existing-configuration">공식 문서</a>).</li>
+      <li>아무 질문이나 보내 정상 응답이 오는지 확인합니다.</li>
+    </ol>
+  </section>
+
+  <section id="s9">
+    <h2><span class="step-no">STEP 9</span> 종단 간 검증 체크리스트</h2>
+    <p class="goal">공개 전에 <b>개발자 PC → LiteLLM → 브리지 → Copilot</b> 전체를 한 번 확인합니다. 각 줄의 “기대 결과”가 모두 맞아야 다음 단계로 갑니다. 기존 모델에 영향을 주지 않도록 <b>새 별칭 3개와 시험용 키</b>만 씁니다.</p>
+    <div class="code"><span class="label">관리 PC 또는 VM — 시험용 가상 키 (STEP 7-4 에서 만든 것)</span><pre><code>printf '시험용 가상 키: '; stty -echo; IFS= read -r DEV_KEY; stty echo; echo
+LITELLM=https://<span class="fill">&lt;LiteLLM 주소&gt;</span></code></pre></div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>#</th><th>확인</th><th>방법</th><th>기대 결과</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1</th><td>LiteLLM → 브리지 (비스트리밍)</td><td>아래 <b>명령 1</b></td><td>HTTP 200, 내용 <code>OK</code>. 응답의 <code>model</code> 은 <b>별칭</b>(<code>ghcp-claude-haiku-5.5</code>)</td></tr>
+          <tr><th scope="row">2</th><td><b>실제로 어떤 모델이었나</b></td><td>VM 에서 <a href="#served">서빙 모델 점검</a> 명령</td><td><code>requestedModel</code> = <code>model</code> = <code>servedModels[0]</code> = <code>claude-haiku-5.5</code>. <b>다르면 중단</b></td></tr>
+          <tr><th scope="row">3</th><td>스트리밍이 모이지 않고 흐르는가</td><td>아래 <b>명령 3</b></td><td>total 이 first byte 보다 <b>생성 시간만큼 큼</b>(작성자 환경에서 3회: 첫 바이트 1.2~1.7초, 전체 3.3~3.4초). 둘이 거의 같으면 중간 장비가 버퍼링하는 것</td></tr>
+          <tr><th scope="row">4</th><td>인증 · 접근 통제</td><td>키 없이 호출 → <code>401</code>. 허용되지 않은 별칭(예: 기존 모델 이름)으로 호출</td><td>401 / 403 <code>key_model_access_denied</code>. <b>기존 모델이 호출되면 키의 Models 설정이 잘못된 것</b></td></tr>
+          <tr><th scope="row">5</th><td>헤더 전달</td><td><a href="#s7">STEP 7-3</a> 의 시험용 서버 검증</td><td>표의 모든 줄이 기대대로</td></tr>
+          <tr><th scope="row">6</th><td>Claude Code (비대화형)</td><td>아래 <b>명령 6</b></td><td><code>is_error: false</code>, <code>result: OK</code>, <code>modelUsage</code> 의 이름이 별칭(<code>ghcp-claude-sonnet-5.5</code>)</td></tr>
+          <tr><th scope="row">7</th><td>서브에이전트</td><td>아래 <b>명령 7</b></td><td><code>modelUsage</code> 에 Haiku 별칭이 함께 나타나고, 브리지 로그에 <code>"claudeAgent":"subagent"</code>, <code>claude-haiku-5.5</code> 가 기록됨 (헤더 전달이 되고 있다는 증거)</td></tr>
+          <tr><th scope="row">8</th><td>대화 혼선 없음</td><td>서로 다른 두 PC(또는 두 터미널)에서 각각 다른 코드 단어를 기억시킨 뒤 번갈아 물어봄</td><td>각자 자기 단어만 돌려받음. 브리지 로그에 <code>bridge.history_reconciled</code> 가 <b>거의 없음</b></td></tr>
+          <tr><th scope="row">9</th><td>한도 · 429</td><td>RPM 한도를 낮게 건 <b>시험용 키</b>로 한도보다 많이 호출</td><td>HTTP 429 + <code>retry-after</code> (LiteLLM 의 한도). 운영 키로는 하지 마세요</td></tr>
+          <tr><th scope="row">10</th><td>롤백 리허설</td><td>임시 모델 하나를 등록 → <b>Pause model</b> → 호출 → <b>Resume model</b> → 호출 → <b>Delete model</b></td><td>중지 중 403 <code>Model is blocked</code>, 재개 후 200, 삭제 후 목록에서 사라짐. <b>다른 별칭은 계속 200</b></td></tr>
+          <tr><th scope="row">11</th><td>포트 노출</td><td><a href="#s4">STEP 4</a> 의 <code>ss</code> · 외부 접속 시험을 LiteLLM 연결 후 다시</td><td>4142 가 외부에서 닿지 않음</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="code"><span class="label">명령 1 · 3 — 관리 PC 또는 VM 에서 (위에서 만든 <code>$LITELLM</code> · <code>$DEV_KEY</code> 사용)</span><pre><code>curl -s $LITELLM/v1/messages -H "Authorization: Bearer $DEV_KEY" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
+  -d '{"model":"ghcp-claude-haiku-5.5","max_tokens":64,"messages":[{"role":"user","content":"Reply with exactly one word: OK"}]}'
+
+curl -sN $LITELLM/v1/messages -H "Authorization: Bearer $DEV_KEY" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
+  -d '{"model":"ghcp-claude-haiku-5.5","max_tokens":400,"stream":true,"messages":[{"role":"user","content":"Write about 150 words about the ocean."}]}' \
+  -o /dev/null -w 'first byte %{time_starttransfer}s, total %{time_total}s\n'
+unset DEV_KEY</code></pre></div>
+    <div class="code"><span class="label">명령 6 · 7 — STEP 8 의 설정이 적용된 개발자 PC 에서</span><pre><code>claude -p "Reply with exactly one word: OK" --output-format json
+
+claude -p "Use the Agent tool to launch exactly one subagent whose only job is to reply with the single word OK. Then report what it replied." --output-format json --allowedTools "Agent"</code></pre></div>
+    <p><code>claude</code> 명령은 STEP 8 의 설정(관리 설정 파일, 또는 시험 전에는 <code>--settings ./gateway-settings.json</code>)이 적용된 PC 에서 실행합니다. 7번의 <code>--allowedTools "Agent"</code> 는 서브에이전트 도구만 허용하는 시험용 옵션입니다. 6 · 7번은 같은 설정을 환경 변수로 준 상태로 시험했고 <span class="pill ok">직접 확인</span>, 8번은 브리지에 직접 보낸 요청으로 시험했습니다(Claude Code 두 대로 한 시험은 아닙니다).</p>
+    <div class="callout tip"><b class="t">한 요청의 크기를 기억해 두세요</b>
+      <p>가장 짧은 질문 하나에도 Claude Code 는 시스템 프롬프트와 도구 정의를 함께 보내 <b>입력이 약 1.7만 토큰</b>이었고(서브에이전트는 약 1.2만), 도구를 쓰는 작업은 한 번의 지시에 여러 번의 요청이 이어집니다. 사용자 수보다 <b>요청당 토큰량 × 동시 요청 수</b>가 한도와 비용을 좌우합니다(<a href="#capacity">용량</a>).</p></div>
+  </section>
+
+  <section id="security">
+    <h2>보안 · 데이터</h2>
+    <p class="goal">전송 구간, 사용자별 접근 통제, 비밀정보, 로그, 세션 데이터, 그리고 <b>한 계정을 여러 사람이 쓰는 구조에서의 데이터 혼선</b>을 차례로 다룹니다. 각 항목에 확인 수준을 붙였습니다.</p>
+
+    <h3>1. 전송 구간과 TLS</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>구간</th><th>방식</th><th>요구 · 확인</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">개발자 PC → LiteLLM</th><td><b>HTTPS 필수</b> (사내 CA 또는 공인 인증서)</td><td>가상 키와 프롬프트가 지나는 구간입니다. TLS 는 LiteLLM 앞의 리버스 프록시 · 로드밸런서에서 종단합니다. 이미 쓰는 TLS 종단이 있으면 그대로 쓰고 <b>스트리밍 버퍼링 · 읽기 제한 시간</b>만 확인하세요(아래). 시험하지 않았습니다 <span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row">LiteLLM → 브리지</th><td>HTTP, <b>같은 VM 안</b></td><td>루프백 또는 Docker 내부 네트워크에서만 오갑니다(<a href="#s5">STEP 5</a>). 호스트 밖으로 나가는 구간이 아닙니다. VM 을 나누면 TLS · 접근 제어를 따로 설계해야 합니다(이 가이드 범위 밖)</td></tr>
+          <tr><th scope="row">브리지 → GitHub Copilot</th><td>HTTPS (Copilot 런타임)</td><td>VM 의 아웃바운드 허용 목록은 <a href="https://docs.github.com/en/copilot/reference/copilot-allowlist-reference">Copilot allowlist reference</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout warn"><b class="t">리버스 프록시에서 확인할 것 — 스트리밍</b>
+      <ul>
+        <li>Claude Code 문서: 서버 전송 이벤트를 <b>모았다가 한꺼번에 보내지 말고 도착하는 대로 통과</b>시켜야 하며, 연결 유지용 ping 도 지워서는 안 됩니다(<a href="https://code.claude.com/docs/en/llm-gateway-rollout">rollout</a>, <a href="https://code.claude.com/docs/en/llm-gateway-protocol#streaming">streaming</a>). 응답이 한꺼번에 도착하면 게이트웨이가 버퍼링하는 것이라 Claude Code 가 멈춘 것처럼 보입니다.</li>
+        <li>nginx 라면 <code>proxy_buffering off</code> 와 충분히 긴 <code>proxy_read_timeout</code> 이 대표적인 확인 항목입니다(<a href="https://nginx.org/en/docs/http/ngx_http_proxy_module.html">nginx 문서</a>). 브리지의 한 턴은 기본 최대 30분(<code>TURN_MAX_DURATION_MS</code>)이고 5분간 진행이 없으면 중단(<code>TURN_IDLE_TIMEOUT_MS</code>)합니다. 로드밸런서의 유휴 시간 제한도 같은 관점으로 봅니다. 이 설정은 시험하지 않았습니다 <span class="pill bad">미검증</span>.</li>
+      </ul></div>
+
+    <h3>2. 사용자별 접근 통제</h3>
+    <ul class="plain">
+      <li><b>개발자마다 가상 키 1개</b>를 발급하고 <b>허용 모델을 3개 별칭으로 제한</b>합니다(<a href="#s7">STEP 7</a>). 키마다 분당 요청 한도 · 만료일을 정하고, 예산 한도는 참고용으로만 둡니다(점 표기 모델은 기록 비용이 0 입니다 — <a href="#ops">운영 3</a>). 가상 키는 LiteLLM 안에서만 유효합니다.</li>
+      <li><b>키 공유는 기술적으로 막을 수 없습니다.</b> 키별 사용량 · 동시 요청 수(<code>Max Parallel Requests</code>)를 보며 이상 징후(한 키의 비정상 사용량, 여러 위치에서 동시 사용)를 찾고, 정책으로 금지하세요.</li>
+      <li>퇴사 · 이동 시 해당 키를 삭제하는 절차를 인사 절차에 연결합니다. 키 이름을 사번으로 두면 대조가 쉽습니다.</li>
+      <li><b>LiteLLM 마스터 키는 개발자에게 배포하지 않습니다.</b> 개발자 PC · 설정 배포 파일 · 저장소 어디에도 없어야 합니다. 개발자가 받는 것은 가상 키 하나입니다(<a href="https://docs.litellm.ai/docs/proxy/security_best_practices">공식 문서</a>).</li>
+      <li>LiteLLM 관리 UI 는 인터넷에 공개하지 않습니다. UI 의 <i>SETTINGS → Settings → Admin Settings</i> 에 <i>Security Settings</i> 탭이 있고 <i>Allowed IPs</i> · <i>UI Access Control</i> 항목이 보입니다(화면 확인, 동작 시험은 하지 않음 <span class="pill bad">미검증</span>). 관리자는 개인 계정 · SSO 로 구분하세요(SSO 는 5명까지 무료: <a href="https://docs.litellm.ai/docs/proxy/admin_ui_sso">공식 문서</a>).</li>
+      <li><b>UI Settings 의 <code>Disable model add for internal users</code></b> 를 켜면 일반(internal) 사용자는 UI · API 로 모델을 만들 수 없습니다(화면 설명: 프록시 관리자는 제외). 중앙 게이트웨이에서 누군가 임의의 모델을 더해 트래픽을 우회시키는 것을 막을 수 있습니다. 전역 설정이므로 기존 운영 방식과 맞는지 확인하고 켜세요 <span class="pill bad">미검증</span>.</li>
+      <li>이 구성은 <b>개발자별 Copilot 권한이 없다</b>는 점을 다시 기억하세요(<a href="#single">위</a>). LiteLLM 의 통제는 “이 키가 이 모델을 얼마나 부를 수 있나”까지입니다.</li>
+    </ul>
+
+    <h3>3. 비밀정보 — 저장 · 교체</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>비밀</th><th>저장 위치 · 권한</th><th>교체 방법</th><th>교체 중 영향</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">브리지 키<br><code>BRIDGE_API_KEY</code></th><td><code>/etc/copilot-bridge/bridge.env</code> (root 소유 · 0600) + LiteLLM 모델의 API Key(방식 B: 암호화 저장 / 방식 A: 평문)</td><td>① 새 키 생성 ② 3개 모델 <b>Pause</b> ③ 환경 파일 수정 → <b>브리지만</b> 재시작(컨테이너 구성 ③ · ④ 는 <code>bridge-container.env</code> 를 고친 뒤 컨테이너를 다시 만들어야 합니다: <code>docker compose restart</code> 는 환경 변수를 다시 읽지 않습니다, <a href="https://docs.docker.com/reference/cli/docker/compose/restart/">공식 문서</a>. 시험하지 않음 <span class="pill bad">미검증</span>) ④ <b>브리지에 새 키로 직접 호출</b>(<a href="#s4">STEP 4</a>. Pause 중에는 LiteLLM 경유 호출이 403 이라 새 키를 검증할 수 없습니다) ⑤ 모델마다 방식 B 는 <b>Update API Key</b>, 방식 A 는 <b>Edit Settings</b> 의 <i>LiteLLM Params</i> 에 새 키를 직접 입력(가려진 값을 그대로 저장하지 않기. 이 두 방법은 일시 중지하지 않은 모델에서만 시험했습니다) ⑥ <b>Resume</b> ⑦ LiteLLM 경유로 <a href="#s9">STEP 9</a> 의 1 · 2 확인</td><td>키 불일치 구간에는 HTTP 401 <code>Invalid bridge credential.</code> (<span class="pill ok">직접 확인</span>). Pause 로 막아 두면 개발자는 403 을 보고 원인을 구분할 수 있습니다</td></tr>
+          <tr><th scope="row">Copilot 서비스 계정 토큰</th><td>같은 환경 파일. 다른 곳(쉘 기록 · 티켓 · 채팅)에 두지 않음</td><td>새 토큰 발급 → 환경 파일 수정 → <b>브리지만</b> 재시작 → <a href="#s3">auth-check</a> 로 계정 확인 → 이전 토큰을 GitHub 에서 폐기</td><td>재시작하는 동안 중단(<a href="#ops">운영</a>). 만료일을 미리 달력에 등록</td></tr>
+          <tr><th scope="row">개발자 가상 키</th><td>LiteLLM DB(해시). 개발자 PC 는 권한 600 파일 또는 OS 키 보관소</td><td>새 키 발급 → 배포 → 이전 키 삭제. 만료일(Key Lifecycle)을 두면 주기 교체가 쉽습니다</td><td>PC 의 <code>apiKeyHelper</code> 결과는 5분 캐시됩니다</td></tr>
+          <tr><th scope="row">LiteLLM 마스터 키 · salt 키</th><td>LiteLLM 의 비밀 저장 방식(환경 변수 · 비밀 관리 도구)</td><td>마스터 키는 고객 절차로 교체. <b>salt 키(<code>LITELLM_SALT_KEY</code>)는 모델 자격을 저장한 뒤에는 바꾸지 않습니다.</b> 설정하지 않으면 마스터 키로 대신하므로 별도 값을 권장합니다(<a href="https://docs.litellm.ai/docs/proxy/model_management">공식 문서</a>)</td><td>salt 키를 바꾸면 저장된 모델 자격을 복호화할 수 없습니다</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li>비밀은 <b>채팅 · 메일 · 티켓 · 저장소 · 스크린샷</b>에 남기지 마세요. 이 가이드의 화면 캡처에는 자리표시자만 있습니다. 명령 예시는 비밀을 입력 프롬프트(<code>stty -echo</code> + <code>read</code>)로 받아 쉘 기록에 남지 않게 했습니다. 다만 <code>curl -H "x-api-key: $KEY"</code> 처럼 값이 <b>명령줄 인자</b>에 들어가면 실행 중 <code>ps</code> 에 그대로 보입니다(같은 계정으로 확인 <span class="pill ok">직접 확인</span>). 다른 사용자에게 보이는지는 OS 설정에 따릅니다(예: Linux 의 <code>/proc</code> <code>hidepid</code>). 여러 사람이 쓰는 VM · PC 에서는 <code>printf 'x-api-key: %s\n' "$KEY" | curl -H @- …</code> 처럼 <b>표준 입력으로 헤더를 넘기세요</b>(<code>@-</code>, curl 7.55 이상; 이 방식은 <code>ps</code> 에 보이지 않았습니다). 마스터 키를 쓰는 명령(백업 · STEP 7-4)은 이 방식을 씁니다. 나머지 예시는 읽기 쉽게 <code>-H</code> 인자로 썼으니, 다른 사용자가 로그인하는 VM · PC 에서는 같은 방식으로 바꾸세요.</li>
+      <li>DB 백업 · 덤프에는 <b>방식 A 의 헤더 값이 평문</b>으로 들어 있습니다. 방식 B 를 쓰면 줄어듭니다. 어느 쪽이든 백업은 암호화하고 접근을 제한하세요.</li>
+      <li>브리지 키는 <b>키 하나만 인식</b>합니다. 두 키를 동시에 허용하는 무중단 교체는 지원하지 않습니다(소스).</li>
+    </ul>
+
+    <h3>4. 로그의 민감정보</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>로그</th><th>기본 상태 (직접 확인)</th><th>조치</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">LiteLLM 사용량 로그(Spend Logs)</th><td>프롬프트 · 응답 본문을 저장하지 않음(299행 중 저장된 본문 0, 2026-12-17 재집계). 모델 · 별칭 · 토큰 수 · <code>api_base</code> · 사용자 에이전트 · 세션 ID · IP 등 <b>메타데이터는 저장</b></td><td>Logging Settings 의 <code>Store Prompts in Spend Logs</code> 와 키 생성의 <code>Store prompts in spend logs</code> 는 <b>꺼 둡니다</b>. 보존 기간(<code>maximum_spend_logs_retention_period</code>)을 정합니다. 메시지 내용 콜백 억제는 <code>turn_off_message_logging</code> (<a href="https://docs.litellm.ai/docs/proxy/logging">공식 문서</a>)</td></tr>
+          <tr><th scope="row">LiteLLM 디버그 로그</th><td>—</td><td><code>--detailed_debug</code> 는 요청 · 응답 내용이 남을 수 있어 <b>운영에서 쓰지 않습니다</b>(<a href="https://docs.litellm.ai/docs/proxy/prod">prod 문서</a>)</td></tr>
+          <tr><th scope="row">브리지 로그(stderr → journald)</th><td>JSON 한 줄씩. 요청 ID · 모델 · 토큰 수 · 오류 종류만. 소스에 “프롬프트 · 출력 내용을 넣지 않는다”고 적혀 있고 시험 로그에서도 프롬프트 문구를 찾지 못함</td><td><code>LOG_LEVEL=error</code> 유지. journald 읽기 권한을 관리자로 제한. 보존 기간 설정</td></tr>
+          <tr><th scope="row">리버스 프록시 접근 로그</th><td>시험하지 않음 <span class="pill bad">미검증</span></td><td>요청 본문이 기록되지 않는지, 헤더(<code>Authorization</code>)가 로그 형식에 없는지 확인</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 id="session-data">5. 세션 데이터 — 평문으로 디스크에 남습니다</h3>
+    <div class="callout bad"><b class="t">직접 확인한 사실</b>
+      <ul>
+        <li><code>COPILOT_HOME/session-state/&lt;세션&gt;/events.jsonl</code> 에 <b>프롬프트와 응답이 평문</b>으로 저장되고, 브리지를 정상 종료해도 남습니다. 세션 폴더는 0755, 파일은 0600 으로 만들어집니다.</li>
+        <li>대화 이력이 갈라지면(<code>bridge.history_reconciled</code>) 브리지가 해당 세션 폴더를 지웁니다. 하지만 <b>오래된 폴더를 주기적으로 지우는 기능은 찾지 못했습니다.</b> 브리지를 다시 시작하면 이전 실행의 세션은 이어 쓰지 않으므로(소스: 이 프로세스가 내린 세션만 재개) 그 폴더들은 <b>쓸모없이 남은 평문 데이터</b>가 됩니다.</li>
+      </ul></div>
+    <ul class="plain">
+      <li><b>접근 통제</b>: <code>/var/lib/copilot-bridge/copilot-home</code> 은 서비스 계정만 접근하게(0700) 유지하고, 관리자 접근은 감사 가능한 방식으로 제한합니다. 폴더가 0755 로 만들어져도 상위 폴더가 0700 이라 다른 계정이 들어올 수 없습니다.</li>
+      <li><b>저장 시 암호화</b>: 디스크 · 볼륨 암호화를 켭니다. <b>이 폴더는 백업에서 제외</b>하세요(복구해도 쓸 수 없는 평문 데이터입니다).</li>
+      <li><b>보존 정책</b>: 고객의 데이터 보존 기준에 맞춰 최대 보관 기간을 정하고, 지우는 작업을 정기화합니다. 지우기 전에 <b>대상 목록부터</b> 확인하세요.</li>
+    </ul>
+    <div class="code"><span class="label">VM 터미널 — 7일 넘게 수정되지 않은 세션 폴더 찾기 (읽기 전용 · 이 명령은 아무것도 지우지 않습니다)</span><pre><code>sudo -u copilot-bridge find /var/lib/copilot-bridge/copilot-home/session-state -mindepth 1 -maxdepth 1 -type d -mtime +7 -print</code></pre></div>
+    <ul class="plain">
+      <li>목록이 의도와 맞으면 같은 명령의 <code>-print</code> 를 지우는 동작으로 바꿔 <b>점검 시간에 먼저 한 번</b> 실행하고 결과를 확인한 뒤 정기 작업으로 등록하세요. 이 가이드는 삭제 명령을 제시하지 않습니다. 보존 기간 안의 폴더는 활성 대화일 수 있습니다.</li>
+      <li>턴 사이에 <b>활성 대화의 세션 폴더를 지워도</b> 다음 요청이 정상 처리되고 폴더가 다시 만들어지는 것을 1건 확인했습니다 <span class="pill ok">직접 확인</span>. 소스도 재개에 실패하면 새 세션을 만들도록 되어 있습니다(<a href="{{src-url}}/src/session-manager.mjs#L765">session-manager.mjs:765</a>). 그래도 정리 작업은 <b>오래된 것만</b> 대상으로 하고 시험 환경에서 먼저 확인하세요.</li>
+      <li>컨테이너로 실행한다면 세션 파일은 <b>이름 있는 볼륨</b>에 있습니다. 같은 보존 정책을 적용하세요.</li>
+    </ul>
+
+    <h3>6. 중앙 공유 인증에서 세션 충돌 · 데이터 혼선을 막는 방법</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>위험</th><th>현재 보호 (근거)</th><th>추가 조치</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">다른 개발자의 대화가 같은 Copilot 세션에 섞임</th><td>브리지는 새 요청의 메시지 이력을 저장된 이력과 해시로 비교해 다르면(<code>history_diverged</code>) 이전 세션을 지우고 새로 만듭니다 (<a href="{{src-url}}/src/session-manager.mjs#L322">session-manager.mjs:322</a>). 서로 다른 두 대화를 <b>세션 ID 없이</b> 번갈아 보내도 각자 자기 내용만 돌려받았습니다 <span class="pill ok">직접 확인</span></td><td>이력이 같아 보이는 극단적인 경우까지 보증하는 것은 아닙니다. 이 점이 요구사항에 중요하면 GitHub · Anthropic 확인과 함께 별도 검토하세요</td></tr>
+          <tr><th scope="row">세션 ID 없이 쓰면 직렬화 · 재생 비용</th><td>한 익명 세션으로 묶여 요청이 한 줄로 처리되고(4건 23.5초 vs 7.4초) 대화 전환마다 이력을 다시 만듭니다 <span class="pill ok">직접 확인</span></td><td><b>헤더 전달을 켭니다</b>(<a href="#s7">STEP 7</a>) — 켠 뒤 <code>history_reconciled</code> 가 급증하지 않는지 감시</td></tr>
+          <tr><th scope="row">한 개발자의 폭주가 모두를 지연시킴</th><td>브리지는 같은 세션 안에서만 직렬 처리, 서로 다른 세션은 병렬. 그러나 Copilot 계정 한도는 공유</td><td>키별 RPM · 동시 요청 한도(<code>Max Parallel Requests</code>), <code>MAX_STATES</code> 조정, 알림(<a href="#ops">운영</a>)</td></tr>
+          <tr><th scope="row">공유 계정의 설정이 모두에게 적용</th><td>구조상 그렇습니다</td><td><a href="#single">위</a>의 확인 항목. 팀별로 격리가 필요하면 팀마다 별도 브리지와 별도 계정을 두는 설계를 검토(비용 · 약관 확인 필요, 이 가이드는 구성하지 않음)</td></tr>
+          <tr><th scope="row">VM 에서 코드가 실행되는가</th><td>브리지는 요청이 선언한 도구만 <code>custom:*</code> 로 노출하고, 런타임의 MCP 서버는 모두 끄며, 검색 · 무한 세션 기능을 끕니다 (<a href="{{src-url}}/src/session-manager.mjs#L742">session-manager.mjs:742</a>). 도구 호출은 개발자 PC 의 Claude Code 로 돌아가 실행됩니다</td><td>그래도 <code>COPILOT_HOME</code> 은 전용 폴더를 쓰세요(다른 사용자의 설정 · MCP 가 섞이지 않게)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="change">
+    <h2>변경 관리 · 롤백</h2>
+    <p class="goal">원칙은 <b>“새것만 더하고, 기존 것은 건드리지 않는다”</b> 입니다. 이 가이드의 모든 변경은 새 서비스 · 새 모델 · 새 키로 이루어지고, 기존 파일을 덮어쓰거나 LiteLLM 을 재시작하는 명령은 없습니다.</p>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>#</th><th>변경</th><th>기존 모델 · 트래픽 영향</th><th>롤백</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1</th><td>브리지 설치(새 계정 · 폴더 · 서비스, 로컬 포트 4142)</td><td>없음. 포트 4142 가 비어 있는지 먼저 확인(<code>sudo ss -ltn | grep 4142</code>, 읽기 전용). 메모리 · CPU 를 같이 쓰므로 부하 시험 때 기존 모델 지연을 함께 봅니다</td><td><code>sudo systemctl disable --now copilot-bridge</code> (새 서비스만) → 유닛 · 환경 파일 · 폴더 · 계정 삭제</td></tr>
+          <tr><th scope="row">2</th><td>LiteLLM 모델 3개 추가 (UI)</td><td>없음(새 별칭). 모델 목록에 새 이름이 늘어납니다</td><td>모델마다 <b>Pause model</b> → 영향 없음 확인 → <b>Delete model</b></td></tr>
+          <tr><th scope="row">3</th><td>UI Settings 의 <code>Forward client headers to LLM API</code> 켬</td><td><b>있음</b>: 모든 모델의 상류 요청에 허용된 <code>x-*</code> 헤더가 붙음</td><td>토글을 끔(적용 전 값은 <a href="#backup">백업 절</a>에 기록). 모델별 한정을 원하면 config 방식(<a href="#s7">STEP 7</a>)</td></tr>
+          <tr><th scope="row">4</th><td>(선택) config.yaml 에 <code>model_group_settings</code> 추가</td><td>지정한 별칭만</td><td>추가한 블록을 지우고 고객의 변경 절차로 반영. 파일 백업은 <a href="#backup">백업 절</a></td></tr>
+          <tr><th scope="row">5</th><td>개발자 가상 키 발급</td><td>없음</td><td>키 삭제</td></tr>
+          <tr><th scope="row">6</th><td>개발자 PC 설정 배포</td><td>해당 PC 의 Claude Code 만</td><td>설정 파일 · 키 도우미 제거</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>적용 순서</h3>
+    <ol class="steps">
+      <li><b>백업 · 기록</b> (<a href="#backup">위</a>): 설정 파일 복사, DB 덤프, 모델 목록, UI Settings 값.</li>
+      <li>브리지 설치와 <b>단독 점검</b> (STEP 1~4). LiteLLM 은 아직 그대로입니다.</li>
+      <li>LiteLLM 에 모델 3개 추가 (STEP 6) → 시험용 키로 호출 (STEP 9 의 1~4).</li>
+      <li>헤더 전달 설정 (STEP 7) → <b>에코 서버 검증</b> → 롤백 리허설(STEP 9 의 10).</li>
+      <li>소수 개발자 PC 에 설정 배포(STEP 8) → <b>파일럿 기간</b> 동안 <a href="#ops">모니터링</a> → 확대.</li>
+    </ol>
+    <h3>문제가 생기면 — 약한 조치부터</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>상황</th><th>조치 (순서대로)</th><th>확인</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">새 별칭의 응답이 이상함</th><td>① 해당 모델 <b>Pause model</b> ② 원인 파악 ③ <b>Resume model</b></td><td>다른 별칭 · 기존 모델은 계속 정상</td></tr>
+          <tr><th scope="row">브리지 · 인증 장애</th><td>① 3개 모델 Pause(개발자에게 명확한 403) ② 브리지 복구 · <a href="#trouble">장애 해결</a> ③ <a href="#s4">STEP 4</a>(브리지 직접 호출)로 확인 → Resume → STEP 9 의 1~2(LiteLLM 경유)</td><td>기존 모델은 영향 없음(브리지는 새 별칭만 사용)</td></tr>
+          <tr><th scope="row">헤더 전달의 부작용</th><td>UI 토글 끔 (또는 config 방식으로 전환)</td><td>에코 검증을 다시 실행</td></tr>
+          <tr><th scope="row">전체 철회</th><td>① 개발자 PC 설정 제거 ② 모델 Pause → Delete ③ 가상 키 삭제 ④ 브리지 서비스 비활성 ⑤ <b>세션 폴더 · 환경 파일 안전 폐기</b> ⑥ 서비스 계정 토큰을 GitHub 에서 폐기</td><td>LiteLLM 의 기존 모델 목록이 기록한 것과 같은지 비교</td></tr>
+          <tr><th scope="row">DB 복원</th><td><b>최후의 수단</b>입니다. 복원하면 그 사이의 다른 변경(키 발급 등)도 되돌아갑니다. 위 조치로 해결되지 않을 때만, 고객의 DB 복구 절차로</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><b>브리지 소스 갱신</b>: 새 커밋을 검토 → 시험 VM 에서 STEP 4 → 점검 시간에 브리지 서비스만 재시작 → STEP 9 의 1~2. 롤백은 이전 커밋으로 <code>checkout</code> 후 다시 시작입니다.</li>
+      <li><b>LiteLLM 업그레이드 · 설정 파일 변경 · LiteLLM 재시작</b>은 이 가이드의 범위 밖이며 고객의 기존 변경 절차를 따릅니다. 업그레이드 후에는 STEP 6~7 의 화면 · 헤더 동작을 <b>다시 검증</b>하세요.</li>
+    </ul>
+  </section>
+
+  <section id="capacity">
+    <h2>용량 · 가용성 — 500명은 “등록 사용자”입니다</h2>
+    <p class="goal"><b>500명이 동시에 요청하는 것이 아닙니다.</b> 동시에 모델을 부르는 요청 수는 훨씬 적고, 그 값은 <b>고객이 가정하고 시험으로 확인</b>해야 합니다. 아래 표는 계획의 틀이며 <b>이 가이드는 어떤 처리 용량도 보증하지 않습니다.</b></p>
+
+    <h3>1. 동시 사용 가정</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>용어</th><th>뜻</th><th>이 구성에서 어디서 보나</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">등록 사용자</th><td>가상 키를 가진 개발자 (약 500명)</td><td>LiteLLM 키 목록</td></tr>
+          <tr><th scope="row">동시 활성 세션</th><td>같은 시각에 Claude Code 를 쓰고 있는 세션 수</td><td>서로 다른 <code>x-claude-code-session-id</code> 의 수. 브리지는 최대 <code>MAX_STATES</code>(기본 64)개의 <b>상태</b>를 유지하고 오래 쉰 것부터 내립니다. 상태는 세션 ID · 에이전트 ID · 모델 · 도구 구성 · 시스템 프롬프트의 조합마다 하나입니다(<a href="{{src-url}}/src/session-manager.mjs#L170">session-manager.mjs:170</a>). 그래서 서브에이전트(에이전트 ID 가 다름)를 쓰거나 같은 세션에서 모델이 바뀌면 세션 1개가 여러 상태를 쓰고, <code>MAX_STATES</code> 는 <b>세션 수가 아니라 상태 수</b>의 상한입니다(소스 근거). 같은 세션 · 에이전트에 모델만 바꿔 보내면 <code>bridge.state_split</code> 이 기록되는 것은 curl 로 확인했습니다 <span class="pill ok">직접 확인</span>. 실제 Claude Code 실행(메인 + 서브에이전트)에서는 이 이벤트가 나오지 않았으므로 Claude Code 에서의 발생 빈도는 알지 못합니다 <span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row">동시 진행 요청</th><td>그 순간 모델 응답을 기다리는 요청 수</td><td>LiteLLM 의 진행 중 요청 · 브리지의 <code>bridge.turn_completed</code> 간격. <b>사용자가 읽고 생각하는 시간 · 도구 실행 시간 때문에 동시 활성 세션보다 훨씬 적습니다</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>가정은 이렇게 적습니다 (<span class="fill">&lt;값&gt;</span> 은 고객이 정함, 아래는 계산 예시일 뿐 권장값이 아닙니다).</p>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>시나리오(가정)</th><th>동시 활성 비율</th><th>동시 활성 세션 = 500 ×</th><th>시험 단계에서 확인할 것</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">낮은 사용</th><td>5%</td><td class="num">25</td><td>429 · 지연이 평소와 같은가</td></tr>
+          <tr><th scope="row">일반 업무 시간</th><td>10%</td><td class="num">50</td><td>상태 수가 <code>MAX_STATES</code> 64 이하인가(서브에이전트 · 모델 전환으로 세션 수보다 많을 수 있음)</td></tr>
+          <tr><th scope="row">피크</th><td>20%</td><td class="num">100</td><td>상태 수가 <code>MAX_STATES</code> 를 넘을 때의 퇴출 · 재생 비용, Copilot 한도</td></tr>
+          <tr><th scope="row">고객 가정</th><td><span class="fill">&lt;%&gt;</span></td><td class="num"><span class="fill">&lt;계산&gt;</span></td><td><span class="fill">&lt;파일럿에서 측정한 실제 값으로 교체&gt;</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li>한 요청의 크기가 큽니다: 가장 짧은 질문에도 입력 <b>약 1.7만 토큰</b>(시스템 프롬프트 · 도구 정의, 직접 확인)이고 도구를 쓰는 작업은 요청이 연달아 이어집니다. 사용자 수보다 <b>요청당 토큰 × 동시 요청 수</b>가 중요합니다.</li>
+      <li>Copilot 계정의 한도는 모두가 나눠 씁니다(<a href="#single">위</a>). 그 한도의 크기는 이 가이드가 알지 못하므로, <b>시험으로 429 가 처음 나타나는 지점을 찾고 그보다 낮게</b> 운영 한도를 정하세요.</li>
+    </ul>
+
+    <h3>2. 부하 시험 계획</h3>
+    <p>스크립트는 <a href="#appendix-load">부록 C</a> 입니다. 가상의 Claude Code 세션 N개가 각자 세션 ID 를 붙여 스트리밍 요청을 R번씩 보내고, 상태 코드 · 지연 분포 · 메모리를 JSON 으로 출력합니다. <b>운영 키가 아니라 시험용 키</b>를 쓰고, 기존 모델의 지연을 <b>같은 시각에 함께</b> 측정해 영향이 없는지 봅니다.</p>
+    <div class="code"><span class="label">VM 터미널 — 단계적으로 늘리기 (브리지 메모리는 BRIDGE_PID 로 같이 측정)</span><pre><code>export LITELLM_URL=https://<span class="fill">&lt;LiteLLM 주소&gt;</span> LOAD_MODEL=ghcp-claude-haiku-5.5
+printf '시험용 가상 키: '; stty -echo; IFS= read -r LITELLM_KEY; stty echo; echo
+export LITELLM_KEY
+export BRIDGE_PID=$(systemctl show -p MainPID --value copilot-bridge)
+for n in 1 5 10 20; do node load-test.mjs $n 2; done
+unset LITELLM_KEY</code></pre></div>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>단계</th><th>목적</th><th>방법</th><th>합격 기준</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">P0 기준선</th><td>단일 요청의 지연</td><td>세션 1개</td><td>기준값 기록</td></tr>
+          <tr><th scope="row">P1 단계 상승</th><td>어디서부터 느려지거나 429 가 나는가</td><td>세션 수를 5 → 10 → 20 → 50 → 가정한 피크까지, 단계마다 수 분 유지</td><td><span class="fill">&lt;오류율 · p95 한도&gt;</span></td></tr>
+          <tr><th scope="row">P2 입력 크기</th><td>긴 컨텍스트에서의 지연 · 한도</td><td><code>LOAD_INPUT_KB</code> 를 20 → 200 → 800 으로(약 5천 · 5만 · 20만 토큰), Sonnet 별칭도 함께</td><td>200k 부근에서의 동작을 확인(현재 한도 200,000)</td></tr>
+          <tr><th scope="row">P3 지속</th><td>메모리 · 파일 · 토큰의 장기 영향</td><td>피크의 절반 부하로 수 시간</td><td>메모리 증가 없음, <code>session-state</code> 디스크 증가율 파악, 인증 유지</td></tr>
+          <tr><th scope="row">P4 급증</th><td>갑작스러운 사용 증가</td><td>대기 상태에서 피크 세션 수로 한 번에</td><td>오류율 · 회복 시간</td></tr>
+          <tr><th scope="row">P5 실제 도구 사용</th><td>실제 작업과의 차이</td><td>개발자 PC 여러 대에서 <code>claude -p</code> 로 코드 수정 작업을 동시에</td><td>작업 완료율 · 소요 시간</td></tr>
+          <tr><th scope="row">P6 장애 주입</th><td>복구 동작</td><td>부하 중 브리지 서비스 재시작, 토큰 폐기(시험 계정), 브리지 429 주입(시험 전용 <code>BRIDGE_TEST_FAULTS</code>, <b>운영에서는 설정하지 마세요</b>)</td><td>증상 · 알림 · 복구 시간 기록</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>측정 항목</th><th>방법</th><th>메모</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">응답 지연</th><td>스크립트의 <code>firstTokenSeconds</code> · <code>totalSeconds</code> (p50 · p95 · 최대)</td><td>모델 · 입력 크기별로 따로</td></tr>
+          <tr><th scope="row">오류율</th><td>스크립트의 <code>status</code> 분포: <code>200</code>, <code>429</code>, <code>5xx</code>/<code>529</code>, <code>-1</code>(스트림이 <code>message_stop</code> 없이 끝남), <code>-2</code>(연결 실패)</td><td><code>-1</code> 이 있으면 스트리밍이 중간에 끊긴 것입니다</td></tr>
+          <tr><th scope="row">429 의 출처</th><td><code>http429WithRetryAfter</code> · 응답 헤더</td><td>LiteLLM 한도의 429 에는 <code>retry-after: 60</code> · <code>rate_limit_type: requests</code> · <code>rate_limited_by: api_key</code> · <code>reset_at</code> 이 붙었습니다(<code>x-ratelimit-*</code> 는 없음). 브리지가 돌려준 429(<code>rate_limit_error</code>)는 LiteLLM 이 3번 시도한 뒤 돌려주며 <code>retry-after</code> 가 없었습니다 <span class="pill ok">직접 확인</span> (두 경우)</td></tr>
+          <tr><th scope="row">CPU · 메모리</th><td>VM 의 <code>top</code> · <code>ps</code>: LiteLLM, 브리지(node), Copilot 런타임(자식 프로세스)을 따로</td><td>스크립트의 <code>peakMemory</code> 는 브리지와 그 자식의 합</td></tr>
+          <tr><th scope="row">스트리밍</th><td><code>-1</code> 비율, 첫 토큰 지연, <a href="#s9">STEP 9 의 3번</a></td><td>리버스 프록시 버퍼링 확인</td></tr>
+          <tr><th scope="row">동시 세션</th><td>브리지 로그의 <code>bridge.context_budget</code> (상태 생성 수), <code>bridge.history_reconciled</code> 수</td><td><code>MAX_STATES</code> 초과 후 증가 여부</td></tr>
+          <tr><th scope="row">기존 모델 영향</th><td>같은 시각 기존 모델 호출의 지연 · 오류</td><td>공유 VM 의 자원 경쟁 확인. 필요하면 서비스에 <code>MemoryMax=</code> · <code>CPUQuota=</code> (시험 필요)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>3. 작성자 환경에서 잰 값 — 용량이 아닙니다</h3>
+    <p>macOS 노트북 1대, 짧은 응답(약 40단어)을 스트리밍하는 Haiku 5.5, LiteLLM · 브리지 · 시험기가 같은 PC, 단일 실행입니다. <b>이 값으로 500명의 처리를 추정하지 마세요.</b></p>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>동시 세션</th><th>요청 수</th><th>성공</th><th>전체 지연 p50 / p95 / 최대 (초)</th><th>소요 (초)</th><th>메모리 MiB (브리지 + 런타임)</th></tr></thead>
+        <tbody>{{load:rows}}</tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li>모든 요청이 성공했고 429 는 0건이었지만, 이는 <b>작은 규모의 짧은 요청</b>일 때의 결과입니다. 수십 개 이상의 동시 세션 · 수 시간 이상 · 200k 토큰을 넘는 요청 · 500명 규모는 시험하지 않았습니다 <span class="pill bad">미검증</span>.</li>
+      <li>표의 메모리는 시험을 단계별로 이어서 돌린 <b>프로세스의 누적 RSS</b>라 단계가 올라갈수록 이전 단계의 흔적을 포함합니다. 한도 동작은 별도로 확인했습니다: RPM 60 인 시험용 키로 72건을 보내자 12건이 LiteLLM 의 429(<code>retry-after</code> 포함)였습니다 <span class="pill ok">직접 확인</span>.</li>
+      <li>실제 Claude Code <code>-p</code> 8개를 동시에 실행했을 때 모두 4.3초 안에 끝났고(런타임 메모리 142 → 159 MiB), 4개 동시 요청은 세션 ID 가 서로 달라야 병렬로 처리됩니다(<a href="#s7">STEP 7</a>).</li>
+    </ul>
+
+    <h3>4. 단일 VM 의 장애 · 복구와 가용성 한계</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>장애</th><th>영향</th><th>감지</th><th>복구 · 비고</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">VM 전체</th><td><b>기존 LiteLLM 모델을 포함한 모든 요청</b>(이미 같은 VM 에 있던 위험)</td><td>고객의 기존 VM 감시</td><td>이 가이드가 새로 만든 위험은 아니지만 브리지가 자원을 더 쓰므로 영향이 커질 수 있습니다</td></tr>
+          <tr><th scope="row">브리지 프로세스 종료</th><td>Claude 별칭만 실패. 새 요청은 HTTP 500 <code>Cannot connect to host</code>, 응답이 시작되기 전이던 요청은 HTTP 499 로 중단 <span class="pill ok">직접 확인</span></td><td>브리지 <code>/health</code> · systemd 상태</td><td>유닛의 <code>Restart=always</code> 가 되살립니다(<code>on-failure</code> 는 정상 종료 코드 0 을 되살리지 않음. Linux 의 systemd 자동 재시작은 시험하지 않음 <span class="pill bad">미검증</span>). 브리지가 다시 뜨면 LiteLLM 을 건드리지 않고 바로 정상화 <span class="pill ok">직접 확인</span></td></tr>
+          <tr><th scope="row">Copilot 런타임(자식) 이상</th><td>해당 요청 실패. 정확한 증상은 관찰하지 못했습니다</td><td>브리지 로그 오류</td><td>브리지 서비스 재시작 <span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row">Copilot 인증 만료 · 취소</th><td><b>전 별칭 실패</b>. 시작 시에는 <code>Not authenticated</code> 로 종료</td><td>시작 실패 · 5xx 증가</td><td>토큰 교체 + 브리지 재시작(<a href="#ops">운영</a>). 실행 중 만료의 증상은 <b>관찰하지 못함</b> <span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row">GitHub · Copilot 장애, 한도 도달</th><td>전 별칭 실패 또는 429 · 529</td><td>상태 코드 분포</td><td>복구를 기다려야 합니다. 개발자 안내 필요</td></tr>
+          <tr><th scope="row">모델 퇴역 · 정책 변경</th><td>해당 별칭 실패</td><td>정기 모델 목록 점검</td><td>새 모델 ID 로 별칭 교체(예: <code>claude-haiku-4.5</code> 는 2026-12-14 퇴역 공지)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout bad"><b class="t">가용성의 한계</b>
+      <ul>
+        <li>이 구성은 <b>VM 1대 · 브리지 1개 · Copilot 계정 1개</b>라서 어느 하나가 멈추면 Claude 별칭 전체가 멈춥니다. 고가용성 구성은 만들지도 시험하지도 않았습니다.</li>
+        <li>가능한 확장(미구현 · 미검증): VM 을 하나 더 두고 같은 별칭에 배포를 2개 등록해 LiteLLM 의 라우팅 · 폴백을 쓰는 방법(<a href="https://docs.litellm.ai/docs/proxy/load_balancing">공식 문서</a>). 그러나 <b>두 번째 브리지가 같은 Copilot 계정을 쓰면 한도를 공유</b>하고, 다른 계정이 필요하면 약관 · 라이선스 확인이 선행되어야 합니다(<a href="#confirm">확인 항목</a>).</li>
+        <li>브리지를 다시 시작하면 메모리의 대화 상태가 사라집니다. Claude Code 가 매 요청에 대화 이력을 다시 보내므로 이어서 쓸 수 있게 만들어져 있지만(소스: 새 세션을 만들며 이력을 재생), <b>재시작 직후 첫 요청이 느린지는 시험하지 않았습니다</b> <span class="pill bad">미검증</span>.</li>
+      </ul></div>
+  </section>
+
+  <section id="ops">
+    <h2>운영 — 인증 유지 · 재시작 · 한도 · 모니터링</h2>
+    <p class="goal">무인 서버에서 가장 먼저 멈추는 것은 <b>인증</b>입니다. 이 절은 인증 유지부터 재시작, 개발자별 한도, 모니터링과 장애 대응 순서로 정리했습니다.</p>
+
+    <h3>1. Copilot 계정 인증 유지 · 갱신</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>항목</th><th>내용</th><th>확인 수준</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">지원되는 방식</th><td><a href="#s2">STEP 2 의 표</a>: 환경 변수 토큰(기본), 저장된 로그인. 서버 간 설치 토큰(<code>ghs_</code>)은 1시간 만료 · 갱신기능 필요라 브리지에서 쓸 수 없음</td><td><span class="pill ok">직접 확인</span> <span class="pill tip">공식 문서</span> SDK {{sdk-version}}</td></tr>
+          <tr><th scope="row">토큰 수명</th><td>토큰을 만들 때의 계정 · 조직 설정에 따릅니다(공식 문서). <b>이 가이드는 며칠~몇 주 무인 운영을 시험하지 않았습니다</b></td><td><span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row">만료 관리</th><td>만료일을 달력 · 티켓에 등록하고 <b>14일 · 7일 전</b>(예시)에 알립니다. 담당자 2명 이상. 계정이 정지되면 전원이 멈추므로 계정 소유자 · 연락처 · GitHub 지원 경로를 기록</td><td>—</td></tr>
+          <tr><th scope="row">교체 절차</th><td>새 토큰 발급 → 환경 파일에서 <code>COPILOT_GITHUB_TOKEN</code> 한 줄 교체 → 브리지만 재시작 → <a href="#s3">auth-check</a> 로 <code>login</code> 확인 → STEP 4 · 9 의 1~2 → 이전 토큰 폐기</td><td>절차는 시험, Linux 는 <span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row">만료 · 취소 시 증상</th><td>시작 시: 브리지가 <code>Not authenticated</code> 로 종료(<span class="pill ok">직접 확인</span>). 실행 중: 소스상 5xx(<code>api_error</code>) 또는 4xx 로 변환될 것으로 <b>추정</b>일 뿐 관찰하지 못함 → <b>시험 계정으로 토큰을 폐기해 증상 · 알림을 확인</b>하세요</td><td><span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row">의도하지 않은 계정</th><td>환경 변수가 여러 개이거나 서비스 계정 HOME 에 <code>gh</code> 로그인이 있으면 다른 자격이 쓰일 수 있음 → 정기적으로 <code>auth-check</code> 의 <code>login</code> 확인</td><td><span class="pill ok">직접 확인</span> (건너뜀 동작)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>2. 브리지 서비스 재시작</h3>
+    <p>환경 파일(토큰 · 키 · 포트), 소스 커밋을 바꿨을 때 필요합니다. 핫 리로드는 없습니다. <b>재시작은 브리지 서비스 하나뿐</b>이고 LiteLLM 은 재시작하지 않습니다.</p>
+    <div class="code"><span class="label">VM 터미널 — 점검 시간에 (사전: 3개 별칭 Pause 권장)</span><pre><code>sudo systemctl restart copilot-bridge
+sudo systemctl status copilot-bridge --no-pager
+sudo journalctl -u copilot-bridge -o cat -n 20</code></pre></div>
+    <ul class="plain">
+      <li><b>영향</b>: 종료 신호를 받은 브리지는 새 연결을 받지 않고 진행 중인 요청을 중단한 뒤 상한이 있는 정리를 거쳐 종료합니다(<a href="{{src-url}}/src/server.mjs#L540">server.mjs:540</a>). 응답이 시작되기 전이던 요청은 HTTP 499 로 끝났고, 내려가 있는 동안의 새 요청은 HTTP 500 <code>Cannot connect to host</code> 였으며, 브리지가 올라오자 LiteLLM 은 그대로 다시 200 을 받았습니다 <span class="pill ok">직접 확인</span>. <b>Claude Code 가 499 를 자동 재시도하는지는 확인하지 못했습니다</b> <span class="pill bad">미검증</span>.</li>
+      <li>사전에 별칭을 <b>Pause</b> 해 두면 개발자는 403 <code>Model is blocked</code> 로 “점검 중”임을 구분할 수 있습니다.</li>
+      <li><b>정상 확인</b>: <code>bridge.started</code> 로그, <a href="#s4">STEP 4</a> 의 1 · 3 · 메시지, 서빙 모델 점검.</li>
+      <li>VM 재부팅 시에는 <code>enable</code> 해 둔 유닛이 자동으로 올라오는 것이 systemd 의 동작입니다(재부팅 시험은 하지 않음 <span class="pill bad">미검증</span>). 브리지가 LiteLLM 보다 늦게 뜨면 그동안만 Claude 별칭이 500 이고 LiteLLM 자체는 정상입니다(브리지만 내린 시험으로 확인 <span class="pill ok">직접 확인</span>).</li>
+    </ul>
+
+    <h3>3. 개발자별 LiteLLM 제한</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>제한</th><th>UI 위치 (<b>Create New Key</b> → <i>Optional Settings</i>)</th><th>API 필드</th><th>확인 수준</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">허용 모델</th><td><b>Models</b></td><td><code>models</code></td><td><span class="pill ok">직접 확인</span></td></tr>
+          <tr><th scope="row">분당 요청</th><td><b>RPM</b> 한도 칸</td><td><code>rpm_limit</code></td><td><span class="pill ok">직접 확인</span> 초과 시 429 + <code>retry-after</code></td></tr>
+          <tr><th scope="row">토큰 · 예산 · 동시 요청 · 만료</th><td>TPM/TPD 한도, <b>Max Budget (USD)</b>, <i>Advanced Settings</i> 의 <b>Max Parallel Requests</b>, <i>Key Lifecycle</i> 의 <b>Expire Key</b></td><td><code>tpm_limit</code> · <code>max_budget</code> · <code>max_parallel_requests</code> · <code>duration</code></td><td><span class="pill tip">공식 문서</span> 화면의 항목 확인만, 동작은 시험하지 않음</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li>LiteLLM 의 비용(<b>Max Budget</b> 포함)은 LiteLLM 자체 가격표 기준이라 Copilot 의 AI 크레딧과 맞지 않고, 가격표에 없는 점 표기 모델의 기록 비용은 0 이었습니다 <span class="pill ok">직접 확인</span>. 이 모델들에는 예산 한도가 의미가 없을 수 있습니다. 예산은 <b>참고용 상한</b>으로만 쓰고, 사용량 한도(RPM · 동시 요청)를 주된 통제로 쓰세요.</li>
+      <li>사용자 단위 · 팀 단위 한도와 기본 예산은 공식 문서의 <a href="https://docs.litellm.ai/docs/proxy/rate_limits">rate limits</a> 를 따르며, 키가 여러 개여도 사용자 한도는 합산됩니다. 여러 LiteLLM 인스턴스에서 같은 한도를 쓰려면 Redis 가 필요합니다(공식 문서).</li>
+      <li>시작은 <b>낮게</b> 하고 <a href="#capacity">부하 시험과 파일럿 측정값</a>으로 올립니다. 모든 키의 한도 합이 Copilot 계정이 감당할 수 있는 양을 넘을 수 있다는 점을 잊지 마세요.</li>
+    </ul>
+
+    <h3>4. 모니터링과 알림</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>신호</th><th>어디서</th><th>알림 기준(제안)</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">브리지 생존</th><td><code>curl http://127.0.0.1:4142/health</code> (인증 없음, <code>"ok":true</code>), <code>systemctl is-active copilot-bridge</code></td><td>실패 시 즉시</td></tr>
+          <tr><th scope="row">LiteLLM 생존</th><td><code>/health/liveliness</code> · <code>/health/readiness</code> (<a href="https://docs.litellm.ai/docs/proxy/health">공식 문서</a>). <b><code>/health</code> 는 모델에 실제 요청을 보낼 수 있어</b> 감시용으로 쓰면 Copilot 한도를 소모합니다</td><td>실패 시 즉시</td></tr>
+          <tr><th scope="row">서빙 모델 불일치</th><td><a href="#served">서빙 모델 점검</a> (<code>requestedModel</code> ≠ <code>model</code>)</td><td><b>1건이라도</b> 알림(조용한 Gemini 대체)</td></tr>
+          <tr><th scope="row">오류 · 429</th><td>LiteLLM 로그/메트릭의 상태 코드, 브리지의 <code>bridge.request_failed</code> (<code>status</code> · <code>errorType</code>)</td><td>비율 기준은 파일럿 값으로</td></tr>
+          <tr><th scope="row">대화 재생</th><td><code>bridge.history_reconciled</code> 횟수</td><td>급증하면 세션 헤더 누락 · 설정 변경 의심</td></tr>
+          <tr><th scope="row">브리지 재시작 · 인증 실패</th><td>systemd 의 <code>NRestarts</code>, 시작 로그의 <code>Not authenticated</code></td><td>1회라도 알림</td></tr>
+          <tr><th scope="row">자원</th><td>VM CPU · 메모리, 브리지 + 런타임 메모리, <code>copilot-home/session-state</code> 디스크</td><td>고객 기준</td></tr>
+          <tr><th scope="row">토큰 · 모델 수명</th><td>달력, 주 1회 <code>/v1/models?all=true</code> 와 등록한 ID 대조</td><td>만료 14일 · 7일 전, ID 사라짐</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>LiteLLM 의 Prometheus 메트릭은 <code>callbacks: ["prometheus"]</code> 로 켜고 <code>/metrics</code> 를 긁으며 v1.85.0 부터 인증이 필요합니다(<a href="https://docs.litellm.ai/docs/proxy/prometheus">공식 문서</a>). 이 가이드에서는 시험하지 않았습니다 <span class="pill bad">미검증</span>. 브리지는 메트릭 엔드포인트가 없으므로 <b>로그를 수집</b>(journald → 사내 로그 시스템)해 위 신호를 만드세요.</p>
+
+    <h3>5. 장애 대응 흐름</h3>
+    <ol class="steps">
+      <li><b>범위 파악</b>: 한 명인가 전원인가? 한 별칭인가 전부인가? 기존 모델은 정상인가?</li>
+      <li><b>증상 확인</b>: 개발자가 본 HTTP 코드 · 메시지 → <a href="#trouble">장애 해결 표</a>.</li>
+      <li><b>경계 구분</b>: ① LiteLLM 응답인가(401/403/429+<code>retry-after</code>) ② 브리지에서 온 것인가(401 <code>Invalid bridge credential.</code>, 5xx) ③ 브리지에 닿지 못했는가(500 <code>Cannot connect</code>).</li>
+      <li><b>가장 약한 조치로 격리</b>: 영향받는 별칭 Pause → 원인 제거 → STEP 4(브리지 직접)로 확인 → Resume → STEP 9 의 1~2(LiteLLM 경유) (<a href="#change">변경 관리</a>).</li>
+      <li><b>외부 확인이 필요한 경우</b>: Copilot 한도 · 계정 · 모델 정책은 GitHub, 약관 · 사용 허용 범위는 GitHub · Anthropic 에 문의(<a href="#confirm">확인 항목</a>).</li>
+      <li><b>기록</b>: 증상, 시각, 조치, 재발 방지(알림 추가). 로그를 첨부할 때는 비밀 · 프롬프트가 없는지 확인합니다.</li>
+    </ol>
+  </section>
+
+  <section id="trouble">
+    <h2>장애 해결</h2>
+    <p class="goal">증상(개발자가 본 메시지)에서 시작해 원인과 조치를 찾습니다. <span class="pill ok">직접 확인</span> 이 붙은 메시지는 작성자 환경에서 실제로 받은 문구입니다. 그 밖은 소스 · 공식 문서 근거이며 그렇게 표시했습니다.</p>
+
+    <h3>개발자 PC · Claude Code · LiteLLM 응답</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>증상</th><th>원인</th><th>확인 · 조치</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">HTTP 401 <code>Authentication Error, Invalid API key provided.</code> <span class="pill ok">직접 확인</span></th><td>가상 키가 틀렸거나 삭제 · 만료됨</td><td>키 도우미 출력 확인, 키 상태(LiteLLM Virtual Keys). 새 키 발급. 키를 바꾼 직후 5분은 캐시된 값이 쓰일 수 있음</td></tr>
+          <tr><th scope="row">HTTP 401 <code>Authentication Error, No api key passed in.</code> <span class="pill ok">직접 확인</span></th><td>키가 전혀 전달되지 않음</td><td><code>/status</code> 에 <code>apiKeyHelper</code> 가 보이는지, 도우미가 키를 출력하는지(<a href="#s8">STEP 8</a>)</td></tr>
+          <tr><th scope="row">HTTP 401 <code>AnthropicException … Invalid bridge credential.</code> <span class="pill ok">직접 확인</span></th><td><b>개발자의 키가 아니라 LiteLLM 모델에 등록한 브리지 키</b>가 브리지의 <code>BRIDGE_API_KEY</code> 와 다름</td><td>개발자 문제가 아닙니다. LiteLLM 의 해당 모델 키(방식 B 는 <b>Update API Key</b>)와 환경 파일을 맞추세요(<a href="#security">비밀 교체</a>). <b>방식 A 이고 최근 Edit Settings 를 저장했다면</b> 가려진 키가 저장된 것일 수 있습니다(<a href="#method">방식 A · B</a>) <span class="pill ok">직접 확인</span></td></tr>
+          <tr><th scope="row">HTTP 403 <code>key_model_access_denied</code> — “The requested model '…' is not available for this API key, or the model name is invalid” <span class="pill ok">직접 확인</span></th><td>키에 허용되지 않은 별칭이거나, <b>별칭 철자가 틀림</b>(존재하지 않는 이름도 같은 메시지)</td><td><code>ANTHROPIC_MODEL</code> 등 설정의 별칭이 <b>Public Model Name</b> 과 같은지, 키의 Models 에 있는지</td></tr>
+          <tr><th scope="row">HTTP 403 <code>permission_error</code> <code>Model is blocked</code> <span class="pill ok">직접 확인</span></th><td>관리자가 그 별칭을 <b>Pause model</b> 함</td><td>점검 중인지 관리자에게 확인. 의도하지 않았다면 Resume</td></tr>
+          <tr><th scope="row">HTTP 429, 헤더에 <code>retry-after: 60</code> <span class="pill ok">직접 확인</span></th><td><b>LiteLLM 의 키 한도</b>(RPM 등) 초과</td><td>키의 한도 확인 · 조정. Claude Code 는 일시적 429 를 자동 재시도합니다</td></tr>
+          <tr><th scope="row">HTTP 429, <code>retry-after</code> 없음 <span class="pill ok">직접 확인</span> (시험용 오류 주입)</th><td><b>브리지가 돌려준</b> 429(Copilot 의 rate_limit · quota). LiteLLM 이 3번 시도 후 그대로 전달</td><td>Copilot 계정 한도에 닿은 것일 수 있음 → <a href="#capacity">동시 요청 줄이기</a>, GitHub 에 한도 문의(<a href="#confirm">확인 항목</a>)</td></tr>
+          <tr><th scope="row">HTTP 500 <code>api_error</code> — <code>Cannot connect to host 127.0.0.1:4142</code> <span class="pill ok">직접 확인</span></th><td>LiteLLM 이 브리지에 닿지 못함: 브리지 중지, 주소 오류, <b>LiteLLM 이 컨테이너인데 <code>127.0.0.1</code></b></td><td>브리지 상태 · <a href="#s5">STEP 5</a> 의 주소. 컨테이너 안에서 닿는지 확인 명령 실행</td></tr>
+          <tr><th scope="row">HTTP 499 (응답이 시작되기 전에 끊김) <span class="pill ok">직접 확인</span></th><td>브리지가 재시작되며 아직 응답을 시작하지 않은 진행 중 요청을 중단</td><td>점검 시간이었는지 확인. 다시 시도하면 됨. 자동 재시도 여부는 미확인</td></tr>
+          <tr><th scope="row">HTTP 400 <code>prompt is too long: GitHub Copilot would reduce conversation history at … input tokens</code> <span class="pill tip">소스</span></th><td>대화가 브리지의 컨텍스트 한도(Sonnet 200,000)를 넘음 (<a href="{{src-url}}/src/session-manager.mjs#L208">session-manager.mjs:208</a>)</td><td><code>/compact</code> 실행. 예방: <code>CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000</code> (<a href="#models">컨텍스트</a>). 200k 초과 요청은 시험하지 않음 <span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row">응답이 한참 뒤 <b>한꺼번에</b> 나옴 · 멈춘 것처럼 보임</th><td>리버스 프록시 · 로드밸런서가 스트리밍을 버퍼링하거나 ping 을 지움</td><td><a href="#s9">STEP 9 의 3번</a> 로 first byte 와 total 비교. 버퍼링 끄기 · 읽기 제한 시간 늘리기(<a href="#security">TLS 절</a>)</td></tr>
+          <tr><th scope="row"><code>/status</code> 의 <code>Login method</code> 에 claude.ai 계정이 보임</th><td>가상 키(<code>apiKeyHelper</code> · <code>ANTHROPIC_AUTH_TOKEN</code>)가 적용되지 않아 구독 로그인이 활성</td><td>설정 파일이 읽히는지, 도우미 경로 · 실행 권한. 공식 문서: 게이트웨이 자격이 활성이어야 구독 로그인이 쓰이지 않음(<a href="https://code.claude.com/docs/en/llm-gateway">llm-gateway</a>)</td></tr>
+          <tr><th scope="row">인증서 오류(사설 CA, 프록시)</th><td>PC 가 사내 CA 를 신뢰하지 않음</td><td>CA 를 OS 저장소에 배포하거나 <code>NODE_EXTRA_CA_CERTS</code> (<a href="#s8">STEP 8-5</a>) <span class="pill bad">미검증</span></td></tr>
+          <tr><th scope="row"><code>/context</code> 사용 중 401 이 여러 번 기록됨 (방식 A)</th><td><code>count_tokens</code> 를 LiteLLM 이 401 로 답함 (<a href="#method">방식 A</a>)</td><td>무해합니다. Claude Code 는 추정으로 계속 동작 <span class="pill ok">직접 확인</span>. 없애려면 방식 B(버전 조건 확인)</td></tr>
+          <tr><th scope="row">도구를 처음 쓸 때 <i>We're changing auto mode to no longer charge for classifier requests…</i> 안내창</th><td>Claude Code 기본 권한 모드(auto mode)의 요금 방식 안내. <a href="{{pages-url}}guide-litellm.html">기존 가이드</a>의 로컬 브리지 경로에서 관찰</td><td>이 구성에서는 시험하지 않았습니다 <span class="pill bad">미검증</span>. 권한 모드는 고객 정책에 따라 정하세요</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>LiteLLM 관리 UI</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>증상</th><th>원인</th><th>확인 · 조치</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><b>Test Connect</b> 가 <code>Missing Anthropic API Key</code> 로 실패 <span class="pill ok">직접 확인</span></th><td>방식 A(API Key 칸을 비움)에서는 정상적인 결과</td><td>실제 호출(<a href="#s9">STEP 9</a>)로 확인하거나 방식 B 로 전환</td></tr>
+          <tr><th scope="row">Add Model 후 목록에 없거나 저장 오류</th><td>DB 저장이 꺼져 있음(<code>STORE_MODEL_IN_DB</code>) 또는 DB 연결 문제</td><td>기존 UI 모델 관리가 되는지 확인(<a href="https://docs.litellm.ai/docs/proxy/model_management">공식 문서</a>)</td></tr>
+          <tr><th scope="row">Deployed Models 에서 Actions(스위치 · 휴지통)가 안 보임</th><td>화면 폭이 좁음</td><td>창을 넓히거나 오른쪽으로 스크롤(1900px 폭에서 확인)</td></tr>
+          <tr><th scope="row">설정 파일의 기존 모델을 Pause · Delete 할 수 없음</th><td>설정 파일에 정의된 모델은 UI 에서 비활성(<i>Defined in config</i>)</td><td>의도된 동작. 변경은 설정 파일 절차로</td></tr>
+          <tr><th scope="row">비용 화면의 금액이 이상하거나 비어 있음</th><td>LiteLLM 자체 가격표 기준 · 가격표에 없는 모델은 비어 있음</td><td>참고용으로만 사용. <code>Block Unpriced Models</code> 는 끄기</td></tr>
+          <tr><th scope="row">헤더 전달을 켰는데 브리지가 세션 ID 를 못 받는 것 같음</th><td>토글 · 설정 반영 지연, 모델별 설정(config)과의 혼동, 또는 클라이언트가 헤더를 안 보냄</td><td>잠시 뒤 <a href="#s7">STEP 7-3 의 에코 검증</a>을 다시 실행해 도착 여부를 직접 확인</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>VM · 브리지</h3>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>증상 (로그 · 상태)</th><th>원인</th><th>확인 · 조치</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>BRIDGE_API_KEY is required.</code> <span class="pill ok">직접 확인</span></th><td>환경 파일에 키가 없음 · 파일을 못 읽음</td><td><code>sudo systemctl cat copilot-bridge</code> 의 <code>EnvironmentFile</code> 경로, 파일 내용 존재(값은 출력하지 말 것)</td></tr>
+          <tr><th scope="row"><code>The bridge only binds to loopback unless ALLOW_NON_LOOPBACK=1 is set.</code> <span class="pill ok">직접 확인</span></th><td><code>HOST</code> 가 루프백이 아님</td><td>의도한 컨테이너 구성이 아니라면 <code>HOST=127.0.0.1</code> 로 되돌리세요. 의도했다면 <a href="#s5">STEP 5</a> 의 노출 범위를 다시 점검</td></tr>
+          <tr><th scope="row"><code>Request models.list failed … Not authenticated</code> <span class="pill ok">직접 확인</span></th><td>유효한 Copilot 토큰이 없음(만료 · 오타 · 권한 · 변수 이름)</td><td><a href="#s3">auth-check</a> 로 확인. 토큰은 하나만. 서비스가 5회 실패하면 <code>failed</code> 로 멈춥니다(<code>systemctl reset-failed copilot-bridge</code> 후 재시작)</td></tr>
+          <tr><th scope="row"><code>EADDRINUSE</code> (포트 사용 중)</th><td>4142 를 다른 프로세스가 사용</td><td><code>sudo ss -ltnp | grep 4142</code>. 다른 포트면 <code>PORT</code> 와 LiteLLM 의 <b>Upstream API Base</b> 를 함께 변경</td></tr>
+          <tr><th scope="row">모델 ID 를 호출하면 400 (<code>Available adapter models: …</code>) <span class="pill ok">직접 확인</span></th><td>계정에 없는 ID 이거나 오타</td><td>메시지가 계정의 사용 가능한 ID 를 나열합니다. LiteLLM Model Name 을 그 중 하나로</td></tr>
+          <tr><th scope="row">Claude 모델이 목록에 없음</th><td>계정의 플랜 · 정책에서 모델이 꺼져 있음</td><td>GitHub 계정의 모델 정책 확인(<a href="https://docs.github.com/en/copilot/reference/ai-models/supported-models">공식 문서</a>)</td></tr>
+          <tr><th scope="row">응답은 200 인데 <code>requestedModel</code> ≠ <code>model</code></th><td>카탈로그에 없는 Claude 이름이 <b>Gemini 로 조용히 대체</b>됨 <span class="pill ok">직접 확인</span></td><td><a href="#served">서빙 모델 점검</a>. LiteLLM Model Name 을 카탈로그 ID 로 고치고, 가능하면 부록 A 패치</td></tr>
+          <tr><th scope="row">요청이 한 줄로 밀림 · 느림 · <code>bridge.history_reconciled</code> 다수</th><td>세션 ID 헤더가 브리지에 오지 않음</td><td><a href="#s7">STEP 7</a> 의 헤더 전달 · 에코 검증</td></tr>
+          <tr><th scope="row">디스크가 계속 늘어남</th><td>세션 파일이 정리되지 않음(<a href="#session-data">세션 데이터</a>)</td><td>보존 정책 · 정리 절차 적용</td></tr>
+          <tr><th scope="row">서비스는 떠 있는데 모든 요청이 5xx</th><td>Copilot 인증 만료 · 취소 또는 GitHub 측 장애 추정</td><td><code>auth-check</code>, 브리지 로그의 <code>bridge.request_failed</code>. 실행 중 만료의 정확한 증상은 관찰하지 못함 <span class="pill bad">미검증</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="checklist">
+    <h2>운영 체크리스트</h2>
+    <p class="goal">점검 주기별로 정리했습니다. 칸을 눌러 표시하면 이 페이지에서만 임시로 체크됩니다(저장되지 않음). 인쇄하거나 고객의 점검표로 옮겨 쓰세요.</p>
+    <div class="cards">
+      <div class="card">
+        <h3>개통 전 (1회)</h3>
+        <ul class="plain checks">
+          <li><label><input type="checkbox"> GitHub · Anthropic 확인 항목의 서면 답변 확보 (<a href="#confirm">링크</a>)</label></li>
+          <li><label><input type="checkbox"> 설정 · DB 백업, 모델 목록 · UI Settings 값 기록</label></li>
+          <li><label><input type="checkbox"> LiteLLM 버전 기록 · 공급망 공지 대상 버전 아님</label></li>
+          <li><label><input type="checkbox"> 브리지 단독 점검 통과, 포트가 외부에서 닿지 않음</label></li>
+          <li><label><input type="checkbox"> 서비스 계정 확인(<code>login</code>), 토큰은 하나만, 만료일 등록</label></li>
+          <li><label><input type="checkbox"> 모델 3개 등록 · 헤더 전달 · 에코 검증 통과</label></li>
+          <li><label><input type="checkbox"> 개발자 키: Models 3개만, 한도 · 만료 설정</label></li>
+          <li><label><input type="checkbox"> 롤백 리허설(Pause → Resume → Delete) 완료</label></li>
+          <li><label><input type="checkbox"> 부하 시험 · 파일럿 측정값 기록, 알림 설정</label></li>
+          <li><label><input type="checkbox"> 세션 파일 보존 · 삭제 절차, 디스크 암호화</label></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>매일 · 매주</h3>
+        <ul class="plain checks">
+          <li><label><input type="checkbox"> 브리지 <code>/health</code> · 서비스 상태 정상</label></li>
+          <li><label><input type="checkbox"> <b>서빙 모델 불일치 0건</b></label></li>
+          <li><label><input type="checkbox"> 5xx · 429 비율이 평소 범위</label></li>
+          <li><label><input type="checkbox"> <code>history_reconciled</code> 급증 없음</label></li>
+          <li><label><input type="checkbox"> 브리지 재시작 횟수 · 인증 실패 없음</label></li>
+          <li><label><input type="checkbox"> 디스크 · 메모리 추세</label></li>
+          <li><label><input type="checkbox"> (주 1회) <code>/v1/models?all=true</code> 와 등록 ID 대조</label></li>
+          <li><label><input type="checkbox"> (주 1회) 이상 사용량의 키 확인</label></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>월 · 분기 · 변경 시</h3>
+        <ul class="plain checks">
+          <li><label><input type="checkbox"> 토큰 · 브리지 키 · 개발자 키 만료일 점검, 퇴사자 키 삭제</label></li>
+          <li><label><input type="checkbox"> 오래된 세션 파일 정리(목록 확인 후)</label></li>
+          <li><label><input type="checkbox"> 로그 보존 · 접근 권한 점검</label></li>
+          <li><label><input type="checkbox"> Claude Code · 브리지 소스 · LiteLLM 버전 변경 검토 → 시험 후 반영</label></li>
+          <li><label><input type="checkbox"> LiteLLM 버전 변경 후 <b>STEP 6~7 재검증</b>(화면 · 헤더)</label></li>
+          <li><label><input type="checkbox"> GitHub · Anthropic 약관 · 모델 정책 변경 공지 확인</label></li>
+          <li><label><input type="checkbox"> 부하 · 용량 가정 재평가</label></li>
+          <li><label><input type="checkbox"> 토큰을 일부러 폐기하는 장애 훈련(시험 환경)</label></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="verified">
+    <h2>검증 범위 — 무엇을 해 보았고, 무엇을 못 했는가</h2>
+    <p class="goal">이 가이드의 “직접 확인”은 <b>{{verify-date}}</b> 에 아래 환경에서 실제로 실행해 본 것입니다. 실행하지 않은 것은 “테스트 완료”라고 쓰지 않았고 <b>미검증</b>으로 표시했습니다. 시험 결과는 <a href="{{repo-web}}/blob/HEAD/verification/enterprise-guide.json">verification/enterprise-guide.json</a> 에도 데이터로 남아 있고, 이 절의 표는 그 파일에서 생성됩니다.</p>
+    <dl class="env">
+      <dt>검증일</dt><dd>{{verify-date}}</dd>
+      <dt>작업 PC</dt><dd>{{workstation}} — LiteLLM · 브리지 · Claude Code · 시험 도구가 모두 이 한 대에서 실행</dd>
+      <dt>Node.js</dt><dd>{{node-version}}</dd>
+      <dt>Copilot SDK</dt><dd>{{sdk-package}} {{sdk-version}} · 런타임 {{runtime-version}}</dd>
+      <dt>LiteLLM</dt><dd>{{litellm-version}} + PostgreSQL {{postgres-version}} (UI 화면 · 문구도 이 버전)</dd>
+      <dt>Claude Code</dt><dd>{{claude-version}}</dd>
+      <dt>브리지 소스</dt><dd>커밋 <a href="{{src-url}}/src/server.mjs">{{source-commit}}</a> — <b>수정하지 않음</b>(참고 패치는 임시 복사본에서만 시험)</dd>
+      <dt>Copilot 계정</dt><dd>작성자의 개인 계정(고객 계정이 아님). Claude 모델 목록은 계정에 따라 다릅니다</dd>
+    </dl>
+    <div class="stats">{{checks:summary}}</div>
+    <h3>직접 확인한 것 ({{count:tested}}항목)</h3>
+    {{checks:tested}}
+    <h3>공식 문서 · 소스로만 확인한 것 ({{count:doc}}항목)</h3>
+    {{checks:doc}}
+    <h3>확인하지 못한 것 ({{count:untested}}항목)</h3>
+    {{checks:untested}}
+    <div class="callout warn"><b class="t">이 가이드의 한계</b>
+      <ul>
+        <li>고객의 Linux VM · 컨테이너 · TLS · Windows · Linux PC 에서 한 번도 실행하지 않았습니다. 해당 명령은 <b>문서 근거의 예시</b>이므로 시험 환경에서 먼저 확인하세요.</li>
+        <li>하나의 계정 · 하나의 날짜의 결과입니다. 모델 목록, 한도, 응답 시간은 계정 · 시점에 따라 달라집니다.</li>
+        <li>약관 · 계약의 허용 여부는 판단하지 않았습니다(<a href="#confirm">확인 항목</a>).</li>
+      </ul></div>
+  </section>
+
+  <section id="refs">
+    <h2>참고 자료 — 주장별 근거</h2>
+    <p class="goal">핵심 주장마다 확인할 수 있는 공식 문서 · 소스 링크를 붙였습니다. 문서는 바뀔 수 있으며, 이 가이드의 인용은 <b>{{verify-date}}</b> 에 읽은 내용입니다. 버전: Claude Code {{claude-version}}, LiteLLM {{litellm-version}}, {{sdk-package}} {{sdk-version}}.</p>
+    <div class="tablewrap">
+      <table class="compact">
+        <thead><tr><th>주제</th><th>근거</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">게이트웨이가 받아야 하는 요청 · 헤더 · 스트리밍</th><td><a href="https://code.claude.com/docs/en/llm-gateway-protocol">llm-gateway-protocol</a> · <a href="https://code.claude.com/docs/en/llm-gateway-connect">llm-gateway-connect</a> · <a href="https://code.claude.com/docs/en/llm-gateway-rollout">llm-gateway-rollout</a></td></tr>
+          <tr><th scope="row">게이트웨이 개요 · 구독 로그인과의 관계 · <code>allowedProviders</code></th><td><a href="https://code.claude.com/docs/en/llm-gateway">llm-gateway</a> · <a href="https://code.claude.com/docs/en/settings-reference">settings-reference</a></td></tr>
+          <tr><th scope="row">관리 설정 파일 경로 · 배포</th><td><a href="https://code.claude.com/docs/en/managed-settings">managed-settings</a></td></tr>
+          <tr><th scope="row">모델 변수 · 압축 한도 · 추론 강도</th><td><a href="https://code.claude.com/docs/en/model-config">model-config</a> · <a href="https://code.claude.com/docs/en/env-vars">env-vars</a></td></tr>
+          <tr><th scope="row">재시도 · 오류 문구</th><td><a href="https://code.claude.com/docs/en/errors">errors</a></td></tr>
+          <tr><th scope="row">사내 CA · 프록시</th><td><a href="https://code.claude.com/docs/en/network-config">network-config</a></td></tr>
+          <tr><th scope="row">설치 방법 · 인증 우선순위</th><td><a href="https://code.claude.com/docs/en/setup">setup</a> · <a href="https://code.claude.com/docs/en/authentication">authentication</a></td></tr>
+          <tr><th scope="row">Claude Code 의 자격 · 재판매 관련 안내</th><td><a href="https://code.claude.com/docs/en/legal-and-compliance">legal-and-compliance</a> · <a href="https://www.anthropic.com/legal/aup">Usage Policy</a> · <a href="https://www.anthropic.com/legal/commercial-terms">Commercial Terms</a></td></tr>
+          <tr><th scope="row">LiteLLM UI · 모델 관리 · DB 저장 · salt 키</th><td><a href="https://docs.litellm.ai/docs/proxy/ui">proxy/ui</a> · <a href="https://docs.litellm.ai/docs/proxy/model_management">model_management</a> · <a href="https://docs.litellm.ai/docs/proxy/model_cost_map_fields">model_cost_map_fields</a></td></tr>
+          <tr><th scope="row">LiteLLM 헤더 전달</th><td><a href="https://docs.litellm.ai/docs/proxy/forward_client_headers">forward_client_headers</a></td></tr>
+          <tr><th scope="row">가상 키 · 한도 · 팀</th><td><a href="https://docs.litellm.ai/docs/proxy/virtual_keys">virtual_keys</a> · <a href="https://docs.litellm.ai/docs/proxy/rate_limits">rate_limits</a></td></tr>
+          <tr><th scope="row">보안 · 운영 모범 사례 · 로그 · 상태 · 메트릭</th><td><a href="https://docs.litellm.ai/docs/proxy/security_best_practices">security_best_practices</a> · <a href="https://docs.litellm.ai/docs/proxy/prod">prod</a> · <a href="https://docs.litellm.ai/docs/proxy/logging">logging</a> · <a href="https://docs.litellm.ai/docs/proxy/health">health</a> · <a href="https://docs.litellm.ai/docs/proxy/prometheus">prometheus</a></td></tr>
+          <tr><th scope="row">SSO(5명까지 무료) · 라우팅 · 폴백</th><td><a href="https://docs.litellm.ai/docs/proxy/admin_ui_sso">admin_ui_sso</a> · <a href="https://docs.litellm.ai/docs/proxy/load_balancing">load_balancing</a></td></tr>
+          <tr><th scope="row">Anthropic provider · <code>count_tokens</code></th><td><a href="https://docs.litellm.ai/docs/providers/anthropic">providers/anthropic</a> · <a href="https://docs.litellm.ai/docs/anthropic_count_tokens">anthropic_count_tokens</a> · 소스: <a href="https://github.com/BerriAI/litellm/blob/e4f25265704e2b2c6cf6e81be2e4c5cffff896f4/litellm/llms/anthropic/count_tokens/token_counter.py#L54-L73">v1.100.0 키 전달</a> · <a href="https://github.com/BerriAI/litellm/blob/ebe477db33621b20f16c2f4c99522e01242cd334/litellm/llms/anthropic/count_tokens/token_counter.py#L139-L171">v1.113.5 배포의 api_base 사용</a> · <a href="https://github.com/BerriAI/litellm/blob/ebe477db33621b20f16c2f4c99522e01242cd334/litellm/llms/anthropic/count_tokens/handler.py#L81-L100">count 경로의 헤더</a></td></tr>
+          <tr><th scope="row">LiteLLM 공급망 공지</th><td><a href="https://docs.litellm.ai/blog/security-update-march-2026">2026-03</a> · <a href="https://docs.litellm.ai/blog/security-incident-oct-21-2026">2026-10</a> · <a href="https://pypi.org/project/litellm/{{litellm-version}}/">PyPI {{litellm-version}}</a></td></tr>
+          <tr><th scope="row">GitHub 약관 · 허용 사용 정책 · Copilot 라이선스</th><td><a href="https://docs.github.com/en/site-policy/github-terms/github-terms-of-service">Terms of Service</a> · <a href="https://docs.github.com/en/site-policy/acceptable-use-policies/github-acceptable-use-policies">Acceptable Use Policies</a> · <a href="https://docs.github.com/en/billing/concepts/product-billing/github-copilot-licenses">Copilot licenses</a> · <a href="https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features">Additional products</a></td></tr>
+          <tr><th scope="row">Copilot 모델 · 과금 · 방화벽</th><td><a href="https://docs.github.com/en/copilot/reference/ai-models/supported-models">Supported models</a> · <a href="https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing">Models and pricing</a> · <a href="https://docs.github.com/en/copilot/reference/copilot-allowlist-reference">Allowlist reference</a></td></tr>
+          <tr><th scope="row">Copilot 인증 (CLI · SDK)</th><td><a href="https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli">Copilot CLI 인증</a> · SDK v2.0.0: <a href="https://github.com/microsoft/copilot-sdk/blob/v2.0.0/docs/auth/authenticate.md">authenticate</a> · <a href="https://github.com/microsoft/copilot-sdk/blob/v2.0.0/docs/auth/server-to-server-tokens.md">server-to-server</a> · <a href="https://github.com/microsoft/copilot-sdk/blob/v2.0.0/docs/setup/multi-tenancy.md">multi-tenancy</a> · <a href="https://github.com/microsoft/copilot-sdk/blob/v2.0.0/docs/setup/github-oauth.md">github-oauth</a></td></tr>
+          <tr><th scope="row">브리지 동작 (소스, 커밋 {{source-commit}})</th><td><a href="{{src-url}}/src/model-map.mjs#L108">model-map.mjs</a> · <a href="{{src-url}}/src/server.mjs#L55">server.mjs</a> · <a href="{{src-url}}/src/session-manager.mjs#L162">session-manager.mjs</a> · <a href="{{src-url}}/src/copilot-client.mjs#L24">copilot-client.mjs</a> · <a href="{{src-url}}/src/upstream-errors.mjs#L19">upstream-errors.mjs</a> · <a href="{{src-url}}/src/request-policy.mjs#L77">request-policy.mjs</a> · <a href="{{src-url}}/src/anthropic.mjs#L27">anthropic.mjs</a></td></tr>
+          <tr><th scope="row">운영 도구</th><td><a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html">systemd.service</a> · <a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html">systemd.unit</a> · <a href="https://docs.npmjs.com/cli/v10/commands/npm-ci">npm ci</a> · <a href="https://docs.docker.com/engine/network/packet-filtering-firewalls/">Docker 방화벽</a> · <a href="https://docs.docker.com/reference/compose-file/services/">Compose services</a> · <a href="https://nginx.org/en/docs/http/ngx_http_proxy_module.html">nginx proxy</a></td></tr>
+          <tr><th scope="row">이전 가이드</th><td><a href="{{pages-url}}guide-litellm.html">LiteLLM 경유 · Gemini 4</a> (macOS 의 Colima 에서 <code>host.docker.internal</code> 확인), <a href="{{pages-url}}guide.html">직접 연결</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="appendix">
+    <h2>부록 — 가이드가 인용한 코드 전체</h2>
+    <p class="goal">아래 코드는 저장소의 <code>examples/enterprise/</code> 파일을 그대로 옮긴 것이고, 이 가이드의 시험에 쓴 바로 그 파일입니다(빌드가 파일에서 직접 채우고 테스트가 같은 파일을 실행하거나 적용해 봅니다). 비밀은 환경 변수로만 받습니다.</p>
+
+    <h3 id="appendix-patch">부록 A — 모델 ID 대체 차단 · 컨텍스트 티어 패치 (참고용, 반영하지 않음)</h3>
+    <p>두 가지를 바꿉니다. ① <code>GHCP_FAMILY_FALLBACK=off</code> 이면 <code>opus · sonnet · haiku</code> 이름의 <b>Gemini 대체를 하지 않고</b> 400 으로 거절합니다(기본값은 현재와 같음). ② <code>claude-</code> 모델에도 긴 컨텍스트 티어를 요청합니다. <b>이 저장소의 브리지 소스에는 반영하지 않았습니다.</b> 임시 복사본에서 시험한 결과: 알 수 없는 Claude ID 는 400, 기존 model-map 단위 테스트 13개 통과 <span class="pill ok">직접 확인</span>. Sonnet 5.5 · Sonnet 5 의 컨텍스트 한도 <b>값</b>이 936,000 으로 기록되는 것까지만 작은 요청으로 확인했고, 200k 를 넘는 실제 요청은 시험하지 않았습니다 <span class="pill bad">미검증</span>. 긴 컨텍스트의 요금 · 한도 영향은 GitHub 에 확인할 항목입니다.</p>
+    <div class="code"><span class="label">examples/enterprise/claude-model-ids.patch — 검토한 커밋 {{source-commit}} 의 <code>src/model-map.mjs</code> 기준</span><pre><code>{{code:model-ids-patch}}</code></pre></div>
+    <div class="code"><span class="label">시험 환경의 복사본에서 적용 · 확인 (운영 디렉터리에서 바로 적용하지 마세요)</span><pre><code>cd <span class="fill">&lt;소스 복사본&gt;</span>
+git apply --check claude-model-ids.patch &amp;&amp; git apply claude-model-ids.patch
+node --test test/model-map.test.mjs</code></pre></div>
+    <p>적용 후 환경 파일에 <code>GHCP_FAMILY_FALLBACK=off</code> 를 추가하고 <a href="#s4">STEP 4</a> 의 <code>claude-opus-4-5</code> 시험이 <b>400</b> 이 되는지 확인합니다. 운영에 쓰려면 사내 저장소에 커밋으로 남기고 STEP 1 처럼 <b>검토한 커밋을 고정</b>해 배포하세요.</p>
+
+    <h3 id="appendix-echo">부록 B — 헤더 에코 시험용 서버 (STEP 7-3)</h3>
+    <div class="code"><span class="label">examples/enterprise/header-echo.mjs</span><pre><code>{{code:header-echo}}</code></pre></div>
+
+    <h3 id="appendix-load">부록 C — 부하 시험 스크립트 (용량 · 가용성)</h3>
+    <div class="code"><span class="label">examples/enterprise/load-test.mjs</span><pre><code>{{code:load-test}}</code></pre></div>
+
+    <h3 id="appendix-auth">부록 D — 인증 상태 확인 (STEP 3)</h3>
+    <div class="code"><span class="label">examples/enterprise/auth-check.mjs</span><pre><code>{{code:auth-check}}</code></pre></div>
+  </section>
+
+  </main>
+</div>
+
+<footer>
+  <div class="wrap">
+    <p>이 가이드의 화면은 LiteLLM {{litellm-version}} 관리 UI 를 실제로 조작해 캡처한 것이며 키 · 계정 값은 자리표시자입니다. “직접 확인”은 작성자 환경에서 {{verify-date}} 에 실행한 것이고, 실행하지 못한 항목은 “미검증”으로 표시했습니다. 법률 · 계약 자문이 아닙니다.</p>
+    <p>Claude Code {{claude-version}} · LiteLLM {{litellm-version}} · {{sdk-package}} {{sdk-version}} (런타임 {{runtime-version}}) · 브리지 커밋 {{source-commit}} · 검증일 {{verify-date}} · 비공식 통합</p>
+  </div>
+</footer>
+
+<dialog id="zoom"><img alt=""></dialog>
+
+<script>
+(function () {
+  // Copy buttons on every code block.
+  document.querySelectorAll('.code').forEach(function (block) {
+    var button = document.createElement('button');
+    button.type = 'button'; button.className = 'copy'; button.textContent = '복사';
+    button.addEventListener('click', function () {
+      var text = block.querySelector('code').innerText.replace(/[ \t]+#[ \t].*$/gm, '').trim();
+      var done = function () { button.textContent = '복사됨 ✓'; setTimeout(function () { button.textContent = '복사'; }, 1600); };
+      function fallback() {
+        var area = document.createElement('textarea'); area.value = text; area.style.position = 'fixed'; area.style.opacity = '0';
+        document.body.appendChild(area); area.select();
+        try { document.execCommand('copy'); done(); } catch (error) { button.textContent = '직접 선택해 복사'; }
+        document.body.removeChild(area);
+      }
+      if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, fallback); } else { fallback(); }
+    });
+    block.appendChild(button);
+  });
+
+  // Click a screen capture to enlarge it.
+  var zoom = document.getElementById('zoom'); var zoomImage = zoom.querySelector('img');
+  document.querySelectorAll('figure.shot img').forEach(function (image) {
+    image.addEventListener('click', function () { zoomImage.src = image.src; zoomImage.alt = image.alt; if (zoom.showModal) { zoom.showModal(); } });
+  });
+  zoom.addEventListener('click', function () { zoom.close(); });
+
+  // The table of contents follows the section in view.
+  var links = {}; document.querySelectorAll('.toc a').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
+  if ('IntersectionObserver' in window) {
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting && links[entry.target.id]) {
+          Object.keys(links).forEach(function (id) { links[id].classList.remove('active'); });
+          links[entry.target.id].classList.add('active');
+        }
+      });
+    }, { rootMargin: '-15% 0px -70% 0px' });
+    document.querySelectorAll('main section[id]').forEach(function (section) { observer.observe(section); });
+  }
+})();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
